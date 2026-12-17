@@ -25,6 +25,9 @@ env/
 .pytest_cache/
 .ruff_cache/
 .coverage
+coverage.json
+coverage.xml
+badge/
 htmlcov/
 
 # --- Editors / IDEs / tools ---

@@ -2,6 +2,7 @@
 
 [![CI](https://github.com/shpejtimisahu/inventory-system/actions/workflows/ci.yml/badge.svg)](https://github.com/shpejtimisahu/inventory-system/actions/workflows/ci.yml)
 ![Python](https://img.shields.io/badge/python-3.10%2B-blue)
+[![Coverage](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/shpejtimisahu/inventory-system/badges/coverage.json)](https://github.com/shpejtimisahu/inventory-system/actions/workflows/ci.yml)
 ![PostgreSQL](https://img.shields.io/badge/PostgreSQL-tested-336791)
 ![License: MIT](https://img.shields.io/badge/license-MIT-green)
 
@@ -56,7 +57,7 @@ programs can connect through a documented **REST API**.
 | API        | REST + OpenAPI 3 / Swagger UI (flask-smorest, marshmallow), bearer-token auth |
 | Frontend   | Jinja2 templates, plain CSS, server-rendered SVG chart (no JavaScript needed) |
 | Server     | waitress (production), Docker / Docker Compose |
-| Quality    | pytest (117 tests), ruff linter, GitHub Actions CI on Linux, Windows and PostgreSQL |
+| Quality    | pytest (127 tests, coverage report), ruff linter, GitHub Actions CI on Linux, Windows and PostgreSQL |
 
 ## Design decisions
 
@@ -98,6 +99,7 @@ python run.py                        # open http://127.0.0.1:5000 and sign in
 
 ```bash
 python -m pytest        # all tests
+python -m pytest --cov  # with a test-coverage report (fails below 85%)
 ruff check .            # code style and common bugs
 ```
 
