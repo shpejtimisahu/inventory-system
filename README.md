@@ -1,6 +1,6 @@
 # StockFlow – Inventory Management System
 
-[![CI](https://github.com/YOUR-GITHUB-USERNAME/inventory-system/actions/workflows/ci.yml/badge.svg)](https://github.com/YOUR-GITHUB-USERNAME/inventory-system/actions/workflows/ci.yml)
+[![CI](https://github.com/shpejtimisahu/inventory-system/actions/workflows/ci.yml/badge.svg)](https://github.com/shpejtimisahu/inventory-system/actions/workflows/ci.yml)
 ![Python](https://img.shields.io/badge/python-3.10%2B-blue)
 ![License: MIT](https://img.shields.io/badge/license-MIT-green)
 
@@ -70,7 +70,7 @@ movement history to CSV. Users sign in with an **admin** or **staff** role.
 ## Getting started (development)
 
 ```bash
-git clone https://github.com/YOUR-GITHUB-USERNAME/inventory-system.git
+git clone https://github.com/shpejtimisahu/inventory-system.git
 cd inventory-system
 python -m venv .venv
 source .venv/bin/activate            # Windows: .venv\Scripts\activate
