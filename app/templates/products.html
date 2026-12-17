@@ -1,0 +1,51 @@
+{% extends "base.html" %}
+{% from "_macros.html" import stock_pill %}
+{% block title %}Products{% endblock %}
+{% block content %}
+<div class="page-head">
+  <h1>Products</h1>
+  {% if g.user.is_admin %}
+  <div class="nowrap">
+    <a class="btn" href="{{ url_for('main.product_import') }}">Import CSV / Excel</a>
+    <a class="btn btn-primary" href="{{ url_for('main.product_new') }}">+ New product</a>
+  </div>
+  {% endif %}
+</div>
+
+<form class="filters" method="get">
+  <input type="search" name="q" value="{{ q }}" placeholder="Search name or SKU">
+  <select name="category">
+    <option value="">All categories</option>
+    {% for c in categories %}<option value="{{ c }}" {{ 'selected' if c == category }}>{{ c }}</option>{% endfor %}
+  </select>
+  <label class="check"><input type="checkbox" name="low" value="1" {{ 'checked' if low }}> Low stock only</label>
+  <button class="btn">Filter</button>
+  {% if q or category or low %}<a href="{{ url_for('main.products') }}" class="muted">Clear</a>{% endif %}
+</form>
+
+<div class="card flush">
+<table class="table">
+  <thead><tr><th>SKU</th><th>Name</th><th>Category</th><th class="num">Stock</th><th>Status</th><th class="num">Cost</th><th class="num">Price</th><th class="num">Value</th><th></th></tr></thead>
+  <tbody>
+  {% for p in products %}
+    <tr>
+      <td><code>{{ p.sku }}</code></td>
+      <td><a href="{{ url_for('main.product_detail', product_id=p.id) }}">{{ p.name }}</a></td>
+      <td>{{ p.category or '—' }}</td>
+      <td class="num">{{ p.quantity }} <span class="muted">{{ p.unit }}</span></td>
+      <td>{{ stock_pill(p) }}</td>
+      <td class="num">{{ p.cost_price|money }}</td>
+      <td class="num">{{ p.sale_price|money }}</td>
+      <td class="num">{{ p.stock_value|money }}</td>
+      <td class="right nowrap">
+        <a class="btn btn-sm btn-in" title="Stock in" href="{{ url_for('main.movement_new', type='IN', product_id=p.id) }}">+</a>
+        <a class="btn btn-sm btn-out" title="Stock out" href="{{ url_for('main.movement_new', type='OUT', product_id=p.id) }}">−</a>
+      </td>
+    </tr>
+  {% else %}
+    <tr><td colspan="9" class="muted">No products found.</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+{% endblock %}

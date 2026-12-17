@@ -1,0 +1,76 @@
+{% extends "base.html" %}
+{% from "_macros.html" import type_badge, qty_change, stock_pill %}
+{% block title %}Dashboard{% endblock %}
+{% block content %}
+<h1>Dashboard</h1>
+
+<section class="kpis">
+  <div class="kpi"><div class="kpi-label">Products</div><div class="kpi-value">{{ stats.product_count }}</div></div>
+  <div class="kpi"><div class="kpi-label">Units in stock</div><div class="kpi-value">{{ '{:,}'.format(stats.total_units) }}</div></div>
+  <div class="kpi"><div class="kpi-label">Stock value (cost)</div><div class="kpi-value">{{ stats.stock_value|money }}</div></div>
+  <div class="kpi"><div class="kpi-label">In / Out · 30 days</div>
+    <div class="kpi-value"><span class="pos">+{{ stats.in_30d }}</span> / <span class="neg">−{{ stats.out_30d }}</span></div></div>
+</section>
+
+<div class="grid-2">
+  <section class="card">
+    <h2>Stock movements · last 14 days</h2>
+    {% set maxv = [1] + stats.daily|map(attribute=1)|list + stats.daily|map(attribute=2)|list %}
+    {% set maxv = maxv|max %}
+    {% set w = 560 %}{% set h = 190 %}{% set slot = (w - 30) / stats.daily|length %}
+    <svg viewBox="0 0 {{ w }} {{ h + 24 }}" class="chart" role="img" aria-label="Daily stock in and out">
+      {% for i in range(5) %}
+        {% set y = h - (h - 10) * i / 4 %}
+        <line x1="30" x2="{{ w }}" y1="{{ y }}" y2="{{ y }}" class="gridline"/>
+        <text x="24" y="{{ y + 4 }}" class="axis" text-anchor="end">{{ (maxv * i / 4)|round|int }}</text>
+      {% endfor %}
+      {% for label, vin, vout in stats.daily %}
+        {% set x = 30 + loop.index0 * slot + slot * 0.15 %}{% set bw = slot * 0.33 %}
+        {% set hin = (h - 10) * vin / maxv %}{% set hout = (h - 10) * vout / maxv %}
+        <rect x="{{ x }}" y="{{ h - hin }}" width="{{ bw }}" height="{{ hin }}" rx="2" class="bar-in"><title>{{ label }} in: {{ vin }}</title></rect>
+        <rect x="{{ x + bw + 2 }}" y="{{ h - hout }}" width="{{ bw }}" height="{{ hout }}" rx="2" class="bar-out"><title>{{ label }} out: {{ vout }}</title></rect>
+        {% if loop.index0 % 2 == 0 %}<text x="{{ x + bw }}" y="{{ h + 16 }}" class="axis" text-anchor="middle">{{ label }}</text>{% endif %}
+      {% endfor %}
+    </svg>
+    <div class="legend"><span class="sw sw-in"></span> Stock in <span class="sw sw-out"></span> Stock out</div>
+  </section>
+
+  <section class="card">
+    <h2>Low stock alerts <span class="count">{{ stats.low_stock|length }}</span></h2>
+    {% if stats.low_stock %}
+    <table class="table compact">
+      <thead><tr><th>Product</th><th class="num">Stock</th><th class="num">Reorder at</th><th></th></tr></thead>
+      <tbody>
+      {% for p in stats.low_stock %}
+        <tr>
+          <td><a href="{{ url_for('main.product_detail', product_id=p.id) }}">{{ p.name }}</a><div class="muted">{{ p.sku }}</div></td>
+          <td class="num">{{ p.quantity }}</td>
+          <td class="num">{{ p.reorder_level }}</td>
+          <td class="right"><a class="btn btn-sm btn-in" href="{{ url_for('main.movement_new', type='IN', product_id=p.id) }}">Restock</a></td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    {% else %}<p class="muted">All products are above their reorder level.</p>{% endif %}
+  </section>
+</div>
+
+<section class="card">
+  <h2>Recent movements <a class="link-right" href="{{ url_for('main.movements') }}">View all →</a></h2>
+  <table class="table">
+    <thead><tr><th>Date</th><th>Type</th><th>Product</th><th class="num">Change</th><th class="num">Balance</th><th>Reference</th></tr></thead>
+    <tbody>
+    {% for m in stats.recent %}
+      <tr>
+        <td>{{ m.created_at|dt }}</td><td>{{ type_badge(m) }}</td>
+        <td><a href="{{ url_for('main.product_detail', product_id=m.product_id) }}">{{ m.product.name }}</a></td>
+        <td class="num">{{ qty_change(m) }}</td><td class="num">{{ m.balance_after }}</td>
+        <td>{{ m.reference or '' }}</td>
+      </tr>
+    {% else %}
+      <tr><td colspan="6" class="muted">No movements yet. {% if g.user.is_admin %}<a href="{{ url_for('main.product_import') }}">Import products</a> or record{% else %}Record{% endif %} a stock-in.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</section>
+{% endblock %}

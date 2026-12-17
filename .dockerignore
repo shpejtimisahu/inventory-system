@@ -1,0 +1,17 @@
+# Keep secrets, local data and tooling out of the Docker image
+.env
+.env.*
+instance/
+*.db
+.venv/
+venv/
+.git/
+.github/
+.idea/
+.vscode/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+tests/
+docs/

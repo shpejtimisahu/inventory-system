@@ -1,0 +1,11 @@
+sku,name,category,unit,cost_price,sale_price,reorder_level,opening_stock,supplier
+LAP-001,Laptop Lenovo ThinkPad E14,Electronics,pcs,520.00,699.00,5,15,TechDistribution Sh.p.k
+MON-024,"Monitor Dell 24""",Electronics,pcs,115.00,159.00,8,24,TechDistribution Sh.p.k
+KEY-101,Mechanical Keyboard,Accessories,pcs,38.00,59.00,10,30,TechDistribution Sh.p.k
+MOU-210,Wireless Mouse Logitech,Accessories,pcs,14.00,24.90,15,45,TechDistribution Sh.p.k
+CAB-HD2,HDMI Cable 2m,Cables,pcs,3.20,7.50,30,90,TechDistribution Sh.p.k
+CAB-USC,USB-C Cable 1m,Cables,pcs,2.50,6.90,30,90,TechDistribution Sh.p.k
+PAP-A4,Copy Paper A4 (500 sheets),Office,pcs,3.90,5.50,40,120,Office Supplies Prishtina
+TON-HP,Toner HP 85A,Office,pcs,28.00,45.00,6,18,Office Supplies Prishtina
+CHR-ERG,Ergonomic Office Chair,Furniture,pcs,95.00,149.00,3,9,Furniture Balkan
+DSK-140,Desk 140x70,Furniture,pcs,110.00,179.00,2,6,Furniture Balkan

@@ -1,0 +1,53 @@
+[project]
+name = "stockflow"
+version = "1.0.0"
+description = "Web-based inventory management: stock ledger, low-stock alerts, roles, CSV/Excel import."
+readme = "README.md"
+license = "MIT"
+requires-python = ">=3.10"
+dependencies = [
+    "Flask>=3.0",
+    "Flask-SQLAlchemy>=3.1",
+    "Flask-Migrate>=4.0",
+    "SQLAlchemy>=2.0",
+    "tzdata>=2024.1",
+    "openpyxl>=3.1",
+    "python-dotenv>=1.0",
+    "waitress>=3.0",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8.0", "ruff>=0.8"]
+
+# ---------- pytest ----------
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"
+filterwarnings = ["error::DeprecationWarning:app.*"]  # our own code must not use deprecated APIs
+
+# ---------- ruff (linter) ----------
+[tool.ruff]
+line-length = 110
+target-version = "py310"
+extend-exclude = ["migrations/versions"]
+
+[tool.ruff.lint]
+select = [
+    "E", "W",   # pycodestyle
+    "F",        # pyflakes: unused imports/variables, undefined names
+    "I",        # import sorting
+    "B",        # bugbear: likely bugs
+    "UP",       # modern Python syntax
+    "SIM",      # simplifications
+    "S",        # bandit: security checks
+]
+ignore = [
+    "S101",  # assert is fine in tests
+    "B904",  # raise ... from err: we deliberately show a clean message to users
+]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = ["S105", "S106", "S311"]  # hard-coded test passwords and random are fine in tests
+"app/cli.py" = ["S311"]              # random is only used for demo data
+"run.py" = ["E402"]                  # .env must be loaded before the app is imported
+"wsgi.py" = ["E402"]

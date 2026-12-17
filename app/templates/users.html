@@ -1,0 +1,64 @@
+{% extends "base.html" %}
+{% block title %}Users{% endblock %}
+{% block content %}
+<h1>Users</h1>
+<div class="grid-2">
+  <div class="card flush">
+    <table class="table">
+      <thead><tr><th>Username</th><th>Role</th><th>Status</th><th>Reset password</th></tr></thead>
+      <tbody>
+      {% for u in users %}
+        <tr class="{{ 'disabled-row' if not u.active }}">
+          <td>{{ u.username }}{% if u.id == g.user.id %} <span class="muted">(you)</span>{% endif %}</td>
+          <td>
+            {% if u.id == g.user.id %}{{ u.role_label }}
+            {% else %}
+            <form method="post" action="{{ url_for('users.set_role', user_id=u.id) }}" class="row-form">
+              <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+              <select name="role" aria-label="Role for {{ u.username }}" onchange="this.form.submit()">
+                {% for r in roles.ALL %}<option value="{{ r }}" {{ 'selected' if u.role == r }}>{{ roles.LABELS[r] }}</option>{% endfor %}
+              </select>
+              <noscript><button class="btn btn-sm">Save</button></noscript>
+            </form>
+            {% endif %}
+          </td>
+          <td>
+            {% if u.active %}<span class="pill pill-ok">Active</span>{% else %}<span class="pill pill-out">Disabled</span>{% endif %}
+            {% if u.id != g.user.id %}
+            <form method="post" action="{{ url_for('users.set_active', user_id=u.id) }}" class="row-form">
+              <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+              <input type="hidden" name="active" value="{{ '0' if u.active else '1' }}">
+              <button class="btn btn-sm">{{ 'Disable' if u.active else 'Enable' }}</button>
+            </form>
+            {% endif %}
+          </td>
+          <td>
+            <form method="post" action="{{ url_for('users.reset_password', user_id=u.id) }}" class="row-form">
+              <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+              <input type="password" name="password" minlength="8" required placeholder="New password"
+                     autocomplete="new-password" aria-label="New password for {{ u.username }}">
+              <button class="btn btn-sm">Set</button>
+            </form>
+          </td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  <form method="post" class="card form">
+    <h2>Add user</h2>
+    <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+    <label>Username *<input name="username" required maxlength="80" autocomplete="off" value="{{ form.get('username', '') }}"></label>
+    <label>Password *<input name="password" type="password" required minlength="8" autocomplete="new-password">
+      <small>At least 8 characters. Give it to the user and ask them to change it after signing in.</small></label>
+    <label>Role
+      <select name="role">
+        {% for r in roles.ALL %}<option value="{{ r }}" {{ 'selected' if form.get('role', 'staff') == r }}>{{ roles.LABELS[r] }}</option>{% endfor %}
+      </select>
+      <small>Staff: view everything and record stock movements. Admin: also products, prices, import, suppliers and users.</small>
+    </label>
+    <div class="actions"><button class="btn btn-primary">Add user</button></div>
+  </form>
+</div>
+{% endblock %}

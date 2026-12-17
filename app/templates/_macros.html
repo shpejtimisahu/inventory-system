@@ -1,0 +1,13 @@
+{% macro type_badge(m) -%}
+  <span class="badge badge-{{ m.type|lower }}">{{ m.type_label }}</span>
+{%- endmacro %}
+
+{% macro qty_change(m) -%}
+  <span class="qty {{ 'pos' if m.quantity_change > 0 else 'neg' }}">{{ '%+d'|format(m.quantity_change) }}</span>
+{%- endmacro %}
+
+{% macro stock_pill(p) -%}
+  {% if p.quantity == 0 %}<span class="pill pill-out">Out of stock</span>
+  {% elif p.is_low_stock %}<span class="pill pill-low">Low</span>
+  {% else %}<span class="pill pill-ok">OK</span>{% endif %}
+{%- endmacro %}

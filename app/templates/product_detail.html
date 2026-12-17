@@ -1,0 +1,51 @@
+{% extends "base.html" %}
+{% from "_macros.html" import type_badge, qty_change, stock_pill %}
+{% block title %}{{ product.name }}{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <div class="muted"><a href="{{ url_for('main.products') }}">Products</a> / <code>{{ product.sku }}</code></div>
+    <h1>{{ product.name }} {{ stock_pill(product) }}</h1>
+  </div>
+  {% if g.user.is_admin %}<a class="btn" href="{{ url_for('main.product_edit', product_id=product.id) }}">Edit</a>{% endif %}
+</div>
+
+<section class="kpis">
+  <div class="kpi"><div class="kpi-label">In stock</div><div class="kpi-value">{{ product.quantity }} <small>{{ product.unit }}</small></div></div>
+  <div class="kpi"><div class="kpi-label">Reorder level</div><div class="kpi-value">{{ product.reorder_level }}</div></div>
+  <div class="kpi"><div class="kpi-label">Cost / Sale</div><div class="kpi-value small">{{ product.cost_price|money }} / {{ product.sale_price|money }}</div></div>
+  <div class="kpi"><div class="kpi-label">Stock value</div><div class="kpi-value">{{ product.stock_value|money }}</div></div>
+</section>
+
+<section class="card">
+  <h2>Quick movement</h2>
+  <form method="post" action="{{ url_for('main.movement_new') }}" class="inline-form" id="quick">
+    <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+    <input type="hidden" name="product_id" value="{{ product.id }}">
+    <input type="hidden" name="next" value="product">
+    <select name="type" aria-label="Type">
+      <option value="IN">Stock in</option><option value="OUT">Stock out</option><option value="ADJUST">Adjust (counted qty)</option>
+    </select>
+    <input type="number" name="quantity" min="0" required placeholder="Quantity" aria-label="Quantity">
+    <input name="reference" placeholder="Reference (optional)" aria-label="Reference">
+    <button class="btn btn-primary">Record</button>
+  </form>
+</section>
+
+<section class="card">
+  <h2>Movement history <a class="link-right" href="{{ url_for('main.movements', product_id=product.id) }}">Full history →</a></h2>
+  <table class="table">
+    <thead><tr><th>Date</th><th>Type</th><th class="num">Change</th><th class="num">Balance</th><th class="num">Unit price</th><th>Supplier</th><th>Reference</th><th>Note</th><th>By</th></tr></thead>
+    <tbody>
+    {% for m in movements %}
+      <tr>
+        <td>{{ m.created_at|dt }}</td><td>{{ type_badge(m) }}</td><td class="num">{{ qty_change(m) }}</td>
+        <td class="num">{{ m.balance_after }}</td><td class="num">{{ m.unit_price|money }}</td>
+        <td>{{ m.supplier.name if m.supplier else '' }}</td><td>{{ m.reference or '' }}</td><td class="muted">{{ m.note or '' }}</td>
+        <td class="muted">{{ m.user.username if m.user else '—' }}</td>
+      </tr>
+    {% else %}<tr><td colspan="9" class="muted">No movements yet.</td></tr>{% endfor %}
+    </tbody>
+  </table>
+</section>
+{% endblock %}

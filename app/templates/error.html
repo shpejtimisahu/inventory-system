@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block title %}{{ code }} {{ title }}{% endblock %}
+{% block content %}
+<section class="card error-card">
+  <div class="error-code">{{ code }}</div>
+  <h1>{{ title }}</h1>
+  <p class="muted">{{ message }}</p>
+  <div class="actions">
+    {% if g.user %}<a class="btn btn-primary" href="{{ url_for('main.dashboard') }}">Go to dashboard</a>
+    {% else %}<a class="btn btn-primary" href="{{ url_for('auth.login') }}">Sign in</a>{% endif %}
+    <a class="btn" href="javascript:history.back()">Go back</a>
+  </div>
+</section>
+{% endblock %}

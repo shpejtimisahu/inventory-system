@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% block title %}Suppliers{% endblock %}
+{% block content %}
+<h1>Suppliers</h1>
+<div class="grid-2">
+  <div class="card flush">
+    <table class="table">
+      <thead><tr><th>Name</th><th>Email</th><th>Phone</th><th class="num">Deliveries</th></tr></thead>
+      <tbody>
+      {% for s in suppliers %}
+        <tr><td>{{ s.name }}</td><td>{{ s.email or '' }}</td><td class="nowrap">{{ s.phone or '' }}</td><td class="num">{{ deliveries.get(s.id, 0) }}</td></tr>
+      {% else %}<tr><td colspan="4" class="muted">No suppliers yet.</td></tr>{% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% if g.user.is_admin %}
+  <form method="post" class="card form">
+    <h2>Add supplier</h2>
+    <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+    <label>Name *<input name="name" required maxlength="120" value="{{ form.get('name', '') }}"></label>
+    <label>Email<input name="email" type="email" maxlength="120" value="{{ form.get('email', '') }}"></label>
+    <label>Phone<input name="phone" maxlength="40" value="{{ form.get('phone', '') }}"></label>
+    <div class="actions"><button class="btn btn-primary">Add supplier</button></div>
+  </form>
+  {% endif %}
+</div>
+{% endblock %}

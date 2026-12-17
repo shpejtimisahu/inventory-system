@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+{% block title %}Import products{% endblock %}
+{% block content %}
+<div class="muted"><a href="{{ url_for('main.products') }}">Products</a> / Import</div>
+<h1>Import products</h1>
+
+<div class="grid-2">
+  <form method="post" enctype="multipart/form-data" class="card form">
+    <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+    <h2>Upload a file</h2>
+    <label>CSV or Excel file (.csv, .xlsx)
+      <input type="file" name="file" accept=".csv,.xlsx" required>
+    </label>
+    <div class="actions">
+      <button class="btn btn-primary">Import</button>
+      <a class="btn" href="{{ url_for('main.product_import_template') }}">Download template</a>
+    </div>
+    <p class="muted">Products whose SKU already exists are skipped, so importing the same file twice is safe.
+      Opening stock is recorded as a stock-in movement.</p>
+  </form>
+
+  <section class="card">
+    <h2>File format</h2>
+    <p class="muted">First row = column names. Only <code>sku</code> and <code>name</code> are required.</p>
+    <table class="table compact">
+      <thead><tr><th>Column</th><th>Example</th></tr></thead>
+      <tbody>
+        <tr><td><code>sku</code> *</td><td>LAP-001</td></tr>
+        <tr><td><code>name</code> *</td><td>Laptop Lenovo E14</td></tr>
+        <tr><td><code>category</code></td><td>Electronics</td></tr>
+        <tr><td><code>unit</code></td><td>pcs</td></tr>
+        <tr><td><code>cost_price</code></td><td>520.00 or 520,00</td></tr>
+        <tr><td><code>sale_price</code></td><td>699.00</td></tr>
+        <tr><td><code>reorder_level</code></td><td>5</td></tr>
+        <tr><td><code>opening_stock</code></td><td>15</td></tr>
+        <tr><td><code>supplier</code></td><td>TechDistribution (created if new)</td></tr>
+      </tbody>
+    </table>
+  </section>
+</div>
+
+{% if result and result.errors %}
+<section class="card">
+  <h2>Rows not imported <span class="count">{{ result.errors|length }}</span></h2>
+  <ul>{% for e in result.errors %}<li>{{ e }}</li>{% endfor %}</ul>
+</section>
+{% endif %}
+{% endblock %}

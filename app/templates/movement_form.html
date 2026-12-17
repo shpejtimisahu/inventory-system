@@ -1,0 +1,53 @@
+{% extends "base.html" %}
+{% block title %}{{ types.LABELS[mtype] }}{% endblock %}
+{% block content %}
+<h1>{{ types.LABELS[mtype] }}</h1>
+
+<div class="tabs">
+  {% for t in types.ALL %}
+    <a class="tab {{ 'active' if t == mtype }}" href="{{ url_for('main.movement_new', type=t, product_id=form.get('product_id')) }}">{{ types.LABELS[t] }}</a>
+  {% endfor %}
+</div>
+
+<form method="post" class="card form">
+  <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+  <input type="hidden" name="type" value="{{ mtype }}">
+  <div class="form-grid">
+    <label class="span-2">Product *
+      <select name="product_id" required>
+        <option value="">Select a product…</option>
+        {% for p in products %}
+          <option value="{{ p.id }}" {{ 'selected' if form.get('product_id') == p.id|string }}>
+            {{ p.sku }} — {{ p.name }} (stock: {{ p.quantity }})</option>
+        {% endfor %}
+      </select>
+    </label>
+    <label>{{ 'Counted quantity *' if mtype == 'ADJUST' else 'Quantity *' }}
+      <input type="number" name="quantity" min="{{ 0 if mtype == 'ADJUST' else 1 }}" required value="{{ form.get('quantity', '') }}">
+      {% if mtype == 'ADJUST' %}<small>Enter the physically counted stock; the difference is recorded.</small>{% endif %}
+    </label>
+    {% if mtype != 'ADJUST' %}
+    <label>Unit price (€)
+      <input type="number" name="unit_price" step="0.01" min="0" value="{{ form.get('unit_price', '') }}">
+      <small>Leave empty to use the product's {{ 'cost' if mtype == 'IN' else 'sale' }} price.</small>
+    </label>
+    {% endif %}
+    {% if mtype == 'IN' %}
+    <label>Supplier
+      <select name="supplier_id">
+        <option value="">—</option>
+        {% for s in suppliers %}<option value="{{ s.id }}" {{ 'selected' if form.get('supplier_id') == s.id|string }}>{{ s.name }}</option>{% endfor %}
+      </select>
+    </label>
+    {% endif %}
+    <label>Reference
+      <input name="reference" maxlength="60" value="{{ form.get('reference', '') }}" placeholder="{{ 'PO / delivery note no.' if mtype == 'IN' else 'Invoice / order no.' }}">
+    </label>
+    <label class="span-2">Note<textarea name="note" rows="2">{{ form.get('note', '') }}</textarea></label>
+  </div>
+  <div class="actions">
+    <button class="btn {{ 'btn-in' if mtype == 'IN' else ('btn-out' if mtype == 'OUT' else 'btn-primary') }}">Record {{ types.LABELS[mtype]|lower }}</button>
+    <a class="btn" href="{{ url_for('main.movements') }}">Cancel</a>
+  </div>
+</form>
+{% endblock %}

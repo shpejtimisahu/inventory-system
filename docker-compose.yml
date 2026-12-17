@@ -1,0 +1,19 @@
+# Start:              docker compose up -d --build
+# Create first admin: docker compose exec web flask --app wsgi create-user admin
+# Open:               http://localhost:8000
+services:
+  web:
+    build: .
+    ports:
+      - "8000:8000"
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      FLASK_DEBUG: "0"  # never debug in a container
+    volumes:
+      - stockflow-data:/app/instance  # database + secret key survive rebuilds
+    restart: unless-stopped
+
+volumes:
+  stockflow-data:

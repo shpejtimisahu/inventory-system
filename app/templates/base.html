@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}Inventory{% endblock %} · StockFlow</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+<header class="topbar">
+  <a class="brand" href="{{ url_for('main.dashboard') }}"><span class="logo">▣</span> StockFlow</a>
+  {% if g.user %}
+  <nav>
+    {% set ep = request.endpoint or '' %}
+    <a href="{{ url_for('main.dashboard') }}" class="{{ 'active' if ep == 'main.dashboard' }}">Dashboard</a>
+    <a href="{{ url_for('main.products') }}" class="{{ 'active' if ep.startswith('main.product') }}">Products</a>
+    <a href="{{ url_for('main.movements') }}" class="{{ 'active' if ep.startswith('main.movement') }}">Movements</a>
+    <a href="{{ url_for('main.suppliers') }}" class="{{ 'active' if ep == 'main.suppliers' }}">Suppliers</a>
+    {% if g.user.is_admin %}<a href="{{ url_for('users.list_users') }}" class="{{ 'active' if ep.startswith('users.') }}">Users</a>{% endif %}
+  </nav>
+  <div class="quick">
+    <a class="btn btn-in" href="{{ url_for('main.movement_new', type='IN') }}">+ Stock in</a>
+    <a class="btn btn-out" href="{{ url_for('main.movement_new', type='OUT') }}">− Stock out</a>
+    <form method="post" action="{{ url_for('auth.logout') }}" class="logout">
+      <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+      <a class="user" href="{{ url_for('auth.change_password') }}" title="Change password">{{ g.user.username }} · {{ g.user.role_label }}</a>
+      <button class="btn btn-sm">Sign out</button>
+    </form>
+  </div>
+  {% endif %}
+</header>
+
+<main class="container">
+  {% with messages = get_flashed_messages(with_categories=true) %}
+    {% for cat, msg in messages %}
+      <div class="flash flash-{{ cat }}">{{ msg }}</div>
+    {% endfor %}
+  {% endwith %}
+  {% block content %}{% endblock %}
+</main>
+</body>
+</html>
