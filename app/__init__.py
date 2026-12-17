@@ -31,6 +31,17 @@ MIGRATIONS_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__
                               "migrations")
 
 
+def database_url(url: str | None) -> str | None:
+    """Accept the usual postgres:// / postgresql:// URLs (Render, Heroku, Docker) and use the
+    psycopg 3 driver for them; anything else is passed through unchanged."""
+    if not url:
+        return None
+    for prefix in ("postgres://", "postgresql://"):
+        if url.startswith(prefix):
+            return "postgresql+psycopg://" + url[len(prefix):]
+    return url
+
+
 def create_app(config: dict | None = None) -> Flask:
     app = Flask(__name__, instance_relative_config=True)
     os.makedirs(app.instance_path, exist_ok=True)
@@ -40,7 +51,7 @@ def create_app(config: dict | None = None) -> Flask:
         SESSION_COOKIE_HTTPONLY=True,
         SESSION_COOKIE_SAMESITE="Lax",
         SESSION_COOKIE_SECURE=os.environ.get("SESSION_COOKIE_SECURE") == "1",  # set when served over HTTPS
-        SQLALCHEMY_DATABASE_URI=os.environ.get("DATABASE_URL")  # empty in .env = not set
+        SQLALCHEMY_DATABASE_URI=database_url(os.environ.get("DATABASE_URL"))  # empty = not set
         or "sqlite:///" + os.path.join(app.instance_path, "inventory.db"),
         SQLALCHEMY_TRACK_MODIFICATIONS=False,
         WTF_CSRF_ENABLED=True,

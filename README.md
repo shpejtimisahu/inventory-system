@@ -2,6 +2,7 @@
 
 [![CI](https://github.com/shpejtimisahu/inventory-system/actions/workflows/ci.yml/badge.svg)](https://github.com/shpejtimisahu/inventory-system/actions/workflows/ci.yml)
 ![Python](https://img.shields.io/badge/python-3.10%2B-blue)
+![PostgreSQL](https://img.shields.io/badge/PostgreSQL-tested-336791)
 ![License: MIT](https://img.shields.io/badge/license-MIT-green)
 
 A web-based inventory management system built with **Python, Flask and SQLAlchemy**.
@@ -51,11 +52,11 @@ programs can connect through a documented **REST API**.
 | Layer      | Technology |
 |------------|------------|
 | Backend    | Python 3.10+, Flask 3 (application factory, blueprints) |
-| Database   | SQLAlchemy 2 ORM, SQLite or PostgreSQL, **Alembic migrations** (Flask-Migrate) |
+| Database   | SQLAlchemy 2 ORM, SQLite (development) or PostgreSQL (production, psycopg 3), **Alembic migrations** (Flask-Migrate) |
 | API        | REST + OpenAPI 3 / Swagger UI (flask-smorest, marshmallow), bearer-token auth |
 | Frontend   | Jinja2 templates, plain CSS, server-rendered SVG chart (no JavaScript needed) |
 | Server     | waitress (production), Docker / Docker Compose |
-| Quality    | pytest (115 tests), ruff linter, GitHub Actions CI on Linux and Windows |
+| Quality    | pytest (117 tests), ruff linter, GitHub Actions CI on Linux, Windows and PostgreSQL |
 
 ## Design decisions
 
@@ -100,7 +101,16 @@ python -m pytest        # all tests
 ruff check .            # code style and common bugs
 ```
 
-Both run automatically on GitHub for every push and pull request (see `.github/workflows/ci.yml`).
+The tests use an in-memory SQLite database by default. To run them on PostgreSQL, point
+`TEST_DATABASE_URL` at an **empty test database** (all its tables are dropped):
+
+```bash
+TEST_DATABASE_URL=postgresql://postgres:postgres@localhost:5432/stockflow_test python -m pytest
+```
+
+Everything runs automatically on GitHub for every push and pull request (see
+`.github/workflows/ci.yml`): lint, tests on Python 3.10–3.13 (Linux and Windows), and the
+full test suite plus the migrations on PostgreSQL 17.
 
 ### Command-line tools
 
@@ -208,7 +218,7 @@ take precedence over `.env`.
 | Variable       | Default | Purpose |
 |----------------|---------|---------|
 | `SECRET_KEY`   | random, saved in `instance/secret_key` | Signs session cookies. Set it explicitly when running several instances |
-| `DATABASE_URL` | `sqlite:///instance/inventory.db` | e.g. `postgresql://user:pass@host/db` |
+| `DATABASE_URL` | `sqlite:///instance/inventory.db` | e.g. `postgresql://user:pass@host/db` (`postgres://` also works) |
 | `TIMEZONE`     | `Europe/Belgrade` | Timezone used for dates and the dashboard chart |
 | `FLASK_DEBUG`  | `0` | `1` enables the debugger and auto-reload (development only) |
 | `SESSION_COOKIE_SECURE` | `0` | `1` when served over HTTPS |

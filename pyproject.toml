@@ -11,6 +11,7 @@ dependencies = [
     "Flask-Migrate>=4.0",
     "flask-smorest>=0.45",
     "SQLAlchemy>=2.0",
+    "psycopg[binary]>=3.2",
     "tzdata>=2024.1",
     "openpyxl>=3.1",
     "python-dotenv>=1.0",

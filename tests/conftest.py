@@ -1,20 +1,29 @@
+import os
+
 import pytest
 
-from app import create_app, db
+from app import create_app, database_url, db
 from app.models import Role, User
 from app.services import create_product, create_supplier
+
+# Tests use an in-memory SQLite database. Set TEST_DATABASE_URL to run them on another database
+# instead, e.g. postgresql://postgres:postgres@localhost:5432/stockflow_test (CI does this).
+# WARNING: every table in that database is dropped.
+TEST_DATABASE_URL = database_url(os.environ.get("TEST_DATABASE_URL")) or "sqlite:///:memory:"
 
 
 @pytest.fixture
 def app():
     app = create_app({
         "TESTING": True,
-        "SQLALCHEMY_DATABASE_URI": "sqlite:///:memory:",
+        "SQLALCHEMY_DATABASE_URI": TEST_DATABASE_URL,
         "WTF_CSRF_ENABLED": False,
         "SECRET_KEY": "test",
         "AUTO_MIGRATE": False,  # create_all() is faster; migrations have their own tests
     })
     with app.app_context():
+        db.drop_all()  # start clean, even if an earlier run on the same server was interrupted
+        db.create_all()
         yield app
         db.session.remove()
         db.drop_all()

@@ -4,6 +4,7 @@ Flask-SQLAlchemy>=3.1
 Flask-Migrate>=4.0  # database migrations (Alembic)
 flask-smorest>=0.45  # REST API + OpenAPI / Swagger docs
 SQLAlchemy>=2.0
+psycopg[binary]>=3.2  # PostgreSQL driver (SQLite needs nothing)
 tzdata>=2024.1  # timezone data on Windows
 openpyxl>=3.1  # Excel (.xlsx) import
 python-dotenv>=1.0  # loads settings from .env

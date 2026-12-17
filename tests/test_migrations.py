@@ -1,13 +1,17 @@
 """The migrations must produce the same schema as the models, from scratch and when
 upgrading a database created by an older version of the app."""
+import os
 import sqlite3
 
+import pytest
 from alembic.autogenerate import compare_metadata
 from alembic.migration import MigrationContext
-from sqlalchemy import create_engine, inspect, text
+from sqlalchemy import MetaData, create_engine, inspect, text
 
-from app import create_app, db
+from app import create_app, database_url, db
 from app.models import Role, User
+
+TEST_DATABASE_URL = database_url(os.environ.get("TEST_DATABASE_URL")) or "sqlite:///:memory:"
 
 
 def _app(db_path):
@@ -81,3 +85,28 @@ def test_upgrades_database_from_before_migrations(tmp_path):
 
     # Starting again changes nothing
     assert _schema_diff(_app(path)) == []
+
+
+def _drop_everything(url):
+    engine = create_engine(url)
+    meta = MetaData()
+    meta.reflect(engine)
+    meta.drop_all(engine)  # includes alembic_version
+    engine.dispose()
+
+
+@pytest.mark.skipif(TEST_DATABASE_URL.startswith("sqlite"),
+                    reason="needs TEST_DATABASE_URL pointing at a server database (e.g. PostgreSQL)")
+def test_migrations_on_server_database():
+    """The migrations also build the exact model schema on PostgreSQL."""
+    _drop_everything(TEST_DATABASE_URL)
+    try:
+        app = create_app({"TESTING": True, "SECRET_KEY": "test",
+                          "SQLALCHEMY_DATABASE_URI": TEST_DATABASE_URL})
+        assert _schema_diff(app) == []
+        with app.app_context():
+            assert db.session.scalar(text("SELECT version_num FROM alembic_version")) == "0005"
+            db.session.remove()
+            db.engine.dispose()
+    finally:
+        _drop_everything(TEST_DATABASE_URL)

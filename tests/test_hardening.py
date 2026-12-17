@@ -186,3 +186,12 @@ def test_dashboard_totals(client, product):
     s = dashboard_stats()
     assert s.product_count == 2 and s.total_units == 14
     assert str(s.stock_value) == "110.00"  # 10 x 10.00 + 4 x 2.50
+
+
+def test_database_url_uses_psycopg_for_postgres():
+    from app import database_url
+    assert database_url("postgres://u:p@h/db") == "postgresql+psycopg://u:p@h/db"
+    assert database_url("postgresql://u:p@h/db") == "postgresql+psycopg://u:p@h/db"
+    assert database_url("postgresql+psycopg://u:p@h/db") == "postgresql+psycopg://u:p@h/db"
+    assert database_url("sqlite:///x.db") == "sqlite:///x.db"
+    assert database_url("") is None
