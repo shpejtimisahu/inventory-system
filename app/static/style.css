@@ -29,6 +29,8 @@ small { color: var(--muted); font-size: 12px; font-weight: 400; }
 .row-form input[type=password] { width: 140px; padding: 4px 8px; }
 .row-form select { padding: 4px 8px; }
 .disabled-row td { color: var(--muted); }
+.token-new { border-color: #b7e0cd; background: var(--in-bg); }
+.token-value { width: 100%; font: 13px ui-monospace, SFMono-Regular, Menlo, monospace; margin: 6px 0; }
 .login-card { max-width: 380px; margin: 40px auto; }
 .error-card { max-width: 520px; margin: 40px auto; text-align: center; }
 .error-card h1 { justify-content: center; }

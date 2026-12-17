@@ -15,6 +15,7 @@ from flask import (
     current_app,
     flash,
     g,
+    make_response,
     redirect,
     render_template,
     request,
@@ -25,7 +26,7 @@ from sqlalchemy import func, select
 from werkzeug.security import generate_password_hash
 
 from . import db
-from .models import User
+from .models import ApiToken, User, utcnow
 
 bp = Blueprint("auth", __name__)
 
@@ -93,6 +94,11 @@ def init_auth(app: Flask) -> None:
 
     @app.before_request
     def require_login():
+        from .api import authenticate_api_request, is_api_request
+        if is_api_request():
+            # The API signs in with a bearer token only, never with the session cookie.
+            g.user = None
+            return authenticate_api_request()
         uid = session.get("user_id")
         g.user = db.session.get(User, uid) if uid else None
         if g.user is not None and not g.user.active:
@@ -186,6 +192,47 @@ def change_password():
             flash("Password changed.", "success")
             return redirect(url_for("main.dashboard"))
     return render_template("change_password.html")
+
+
+# ---------- API tokens (each user manages their own) ----------
+
+MAX_ACTIVE_TOKENS = 10
+
+
+@bp.route("/account/tokens", methods=["GET", "POST"])
+def api_tokens():
+    new_token = None
+    if request.method == "POST":
+        name = (request.form.get("name") or "").strip()
+        active = db.session.scalar(select(func.count(ApiToken.id)).where(
+            ApiToken.user_id == g.user.id, ApiToken.revoked_at.is_(None)))
+        if not name or len(name) > 80:
+            flash("Give the token a name (max 80 characters), e.g. 'Shop integration'.", "error")
+        elif active >= MAX_ACTIVE_TOKENS:
+            flash(f"You already have {MAX_ACTIVE_TOKENS} active tokens. Revoke one first.", "error")
+        else:
+            record, new_token = ApiToken.generate(g.user, name)
+            db.session.add(record)
+            db.session.commit()
+            current_app.logger.info("User %r created API token %r", g.user.username, name)
+    tokens = db.session.scalars(select(ApiToken).where(ApiToken.user_id == g.user.id)
+                                .order_by(ApiToken.revoked_at.is_not(None), ApiToken.created_at.desc())).all()
+    # The plain token is rendered once, in this response only; it is never stored.
+    response = make_response(render_template("api_tokens.html", tokens=tokens, new_token=new_token))
+    response.headers["Cache-Control"] = "no-store"  # keep it out of the browser cache
+    return response
+
+
+@bp.post("/account/tokens/<int:token_id>/revoke")
+def revoke_api_token(token_id):
+    record = db.session.get(ApiToken, token_id)
+    if record is None or record.user_id != g.user.id:
+        abort(404)
+    if record.revoked_at is None:
+        record.revoked_at = utcnow()
+        db.session.commit()
+        flash(f"Token '{record.name}' revoked. Programs using it can no longer connect.", "success")
+    return redirect(url_for("auth.api_tokens"))
 
 
 def validate_password(password: str) -> str | None:

@@ -7,7 +7,8 @@
 A web-based inventory management system built with **Python, Flask and SQLAlchemy**.
 It tracks stock movements (goods in, goods out and stock-count adjustments) through an
 auditable ledger, alerts when products fall below their reorder level, and exports
-movement history to CSV. Users sign in with an **admin** or **staff** role.
+movement history to CSV. Users sign in with an **admin** or **staff** role, and other
+programs can connect through a documented **REST API**.
 
 ![Dashboard](docs/dashboard.png)
 
@@ -40,15 +41,21 @@ movement history to CSV. Users sign in with an **admin** or **staff** role.
   CSRF protection on all forms, protection against CSV/Excel formula injection in exports
 - Friendly error pages (403, 404, 500), responsive layout for mobile
 
+**REST API**
+- JSON API under `/api/v1` for products, stock movements, suppliers and stats
+- Interactive **Swagger documentation** at `/api/docs` (OpenAPI 3)
+- Personal API tokens (stored hashed, revocable), with the same roles and rules as the website
+
 ## Tech stack
 
 | Layer      | Technology |
 |------------|------------|
 | Backend    | Python 3.10+, Flask 3 (application factory, blueprints) |
 | Database   | SQLAlchemy 2 ORM, SQLite or PostgreSQL, **Alembic migrations** (Flask-Migrate) |
+| API        | REST + OpenAPI 3 / Swagger UI (flask-smorest, marshmallow), bearer-token auth |
 | Frontend   | Jinja2 templates, plain CSS, server-rendered SVG chart (no JavaScript needed) |
 | Server     | waitress (production), Docker / Docker Compose |
-| Quality    | pytest (88 tests), ruff linter, GitHub Actions CI on Linux and Windows |
+| Quality    | pytest (115 tests), ruff linter, GitHub Actions CI on Linux and Windows |
 
 ## Design decisions
 
@@ -100,6 +107,7 @@ Both run automatically on GitHub for every push and pull request (see `.github/w
 ```bash
 flask --app run create-user <name> [--role admin|staff]   # default: staff
 flask --app run set-password <name>
+flask --app run create-token <user> <token-name>   # API token
 flask --app run import-products my_products.xlsx           # bulk import (.csv or .xlsx)
 flask --app run check-stock      # verify stock balances against the movement ledger
 flask --app run reset-db         # delete all inventory data (users kept), reload data/
@@ -119,6 +127,49 @@ flask --app run db migrate -m "describe the change"   # creates migrations/versi
 # review the generated file, then:
 flask --app run db upgrade
 ```
+
+## REST API
+
+Interactive documentation: **`/api/docs`** (try every endpoint in the browser) and the
+OpenAPI spec at `/api/openapi.json`.
+
+**1. Get a token.** In the app click **API** in the top bar → *Create token*, or:
+
+```bash
+flask --app run create-token admin "Shop integration"
+```
+
+The token is shown once and stored only as a hash. It has the same role as its owner
+(staff: read + record movements; admin: also products and suppliers) and can be revoked at
+any time.
+
+**2. Call the API** with the token in the `Authorization` header:
+
+```bash
+# List products at or below their reorder level
+curl -H "Authorization: Bearer sf_..." "http://127.0.0.1:5000/api/v1/products?low_stock=true"
+
+# Record a sale of 3 units
+curl -X POST -H "Authorization: Bearer sf_..." -H "Content-Type: application/json" \
+     -d '{"product_id": 1, "type": "OUT", "quantity": 3, "reference": "INV-1001"}' \
+     http://127.0.0.1:5000/api/v1/movements
+```
+
+| Method | Path | Who | |
+|---|---|---|---|
+| GET | `/api/v1/me` | any | The token's user |
+| GET | `/api/v1/stats` | any | Totals, stock value, 30-day in/out |
+| GET / POST | `/api/v1/products` | any / admin | List (search, filters, pages) / create |
+| GET / PATCH | `/api/v1/products/{id}` | any / admin | Read / change details |
+| GET / POST | `/api/v1/movements` | any | List (filters, pages) / record IN, OUT, ADJUST |
+| GET | `/api/v1/movements/{id}` | any | Read one (movements are immutable) |
+| GET / POST | `/api/v1/suppliers` | any / admin | List / create |
+
+Lists are paginated with `?page=1&page_size=10` (pagination info in the `X-Pagination`
+header). Money values are strings (`"12.50"`) so no precision is lost. Errors are JSON:
+`{"code": 409, "status": "Conflict", "message": "Not enough stock for ..."}`. 401 = missing
+or invalid token, 403 = role not allowed, 404 = not found, 409 = business rule (e.g. not
+enough stock, duplicate SKU), 422 = invalid input (details in `errors`).
 
 ## Deployment
 
@@ -169,9 +220,10 @@ take precedence over `.env`.
 ```
 app/
   __init__.py      application factory, config, CSRF, error pages, migrations on start-up
-  auth.py          sign-in / sign-out, login required, admin_required, rate limiting
+  auth.py          sign-in / sign-out, login required, admin_required, rate limiting, API tokens page
+  api/             REST API: schemas.py (JSON shapes), resources.py (endpoints), token auth
   users.py         Users page for admins (create, role, reset password, disable)
-  models.py        User, Product, Supplier, StockMovement
+  models.py        User, ApiToken, Product, Supplier, StockMovement
   services.py      business rules (record_movement, create_product, dashboard stats)
   routes.py        HTTP routes (dashboard, products, movements, suppliers, CSV export)
   importer.py      CSV / Excel import
@@ -191,7 +243,7 @@ Dockerfile, docker-compose.yml
 - Self-registration with admin approval
 - Multiple warehouses and transfers between them
 - Purchase orders and customer sales documents
-- Barcode scanning, REST API
+- Barcode scanning
 
 ## Screenshots
 

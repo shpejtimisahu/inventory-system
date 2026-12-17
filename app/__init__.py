@@ -73,7 +73,9 @@ def create_app(config: dict | None = None) -> Flask:
     register_cli(app)
     _setup_csrf(app)   # registered first: CSRF is checked before the login check
     init_auth(app)
-    _setup_errors(app)
+    from .api import init_api
+    init_api(app)
+    _setup_errors(app)  # after init_api: our handler also formats the API's JSON errors
     _setup_filters(app)
 
     migrate.init_app(app, db, directory=MIGRATIONS_DIR, render_as_batch=True)
@@ -139,6 +141,8 @@ def _setup_csrf(app: Flask) -> None:
     def check_csrf():
         if not app.config.get("WTF_CSRF_ENABLED"):
             return
+        if request.path.startswith("/api/"):
+            return  # token-authenticated, no cookies: CSRF does not apply
         if request.method == "POST":
             token = request.form.get("_csrf") or ""
             expected = session.get("_csrf") or ""
@@ -174,6 +178,12 @@ def _setup_errors(app: Flask) -> None:
     # them. In debug mode and tests Flask re-raises them instead, so tracebacks stay visible.
     @app.errorhandler(HTTPException)
     def http_error(e: HTTPException):
+        from .api import api_error, is_api_request
+        if is_api_request():  # the API always answers in JSON
+            data = getattr(e, "data", None) or {}
+            message = data.get("message") or (
+                e.description if e.description != type(e).description else e.name)
+            return api_error(e.code or 500, message, data.get("errors") or data.get("messages"))
         if e.code not in ERROR_TEXT:
             return e  # e.g. 3xx: keep Werkzeug's response
         g.setdefault("user", None)  # CSRF errors happen before the login check sets it

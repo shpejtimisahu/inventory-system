@@ -160,6 +160,24 @@ def register_cli(app):
         db.session.commit()
         click.echo(f"Password for '{username}' updated.")
 
+    @app.cli.command("create-token")
+    @click.argument("username")
+    @click.argument("name")
+    def create_token(username, name):
+        """Create an API token for USERNAME, called NAME (e.g. "Shop integration")."""
+        from .models import ApiToken, User
+        user = db.session.scalar(select(User).where(User.username == username.strip().lower()))
+        if user is None or not user.active:
+            raise click.ClickException(f"No active user '{username}'.")
+        name = name.strip()
+        if not name or len(name) > 80:
+            raise click.ClickException("NAME is required (max 80 characters).")
+        record, plain = ApiToken.generate(user, name)
+        db.session.add(record)
+        db.session.commit()
+        click.echo(f"Token for '{user.username}' ({user.role_label}). Copy it now, it is not shown again:")
+        click.echo(plain)
+
     @app.cli.command("check-stock")
     def check_stock():
         """Verify cached product quantities match the movement ledger."""

@@ -1,0 +1,53 @@
+{% extends "base.html" %}
+{% block title %}API tokens{% endblock %}
+{% block content %}
+<div class="page-head">
+  <h1>API tokens</h1>
+  <a class="btn" href="/api/docs" target="_blank" rel="noopener">API documentation ↗</a>
+</div>
+
+{% if new_token %}
+<section class="card token-new">
+  <h2>Your new token</h2>
+  <p>Copy it now. <strong>It will not be shown again.</strong> Treat it like a password.</p>
+  <input class="token-value" value="{{ new_token }}" readonly onclick="this.select()" aria-label="New API token">
+  <p class="muted">Use it in the <code>Authorization</code> header:
+    <code>Authorization: Bearer {{ new_token[:10] }}…</code></p>
+</section>
+{% endif %}
+
+<div class="grid-2">
+  <div class="card flush">
+    <table class="table">
+      <thead><tr><th>Name</th><th>Token</th><th>Created</th><th>Last used</th><th></th></tr></thead>
+      <tbody>
+      {% for t in tokens %}
+        <tr class="{{ 'disabled-row' if not t.active }}">
+          <td>{{ t.name }}</td>
+          <td><code>{{ t.hint }}…</code></td>
+          <td class="nowrap">{{ t.created_at|dt }}</td>
+          <td class="nowrap">{{ t.last_used_at|dt }}</td>
+          <td class="right">
+            {% if t.active %}
+            <form method="post" action="{{ url_for('auth.revoke_api_token', token_id=t.id) }}" class="row-form">
+              <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+              <button class="btn btn-sm">Revoke</button>
+            </form>
+            {% else %}<span class="pill pill-out">Revoked</span>{% endif %}
+          </td>
+        </tr>
+      {% else %}<tr><td colspan="5" class="muted">No tokens yet.</td></tr>{% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  <form method="post" class="card form">
+    <h2>Create a token</h2>
+    <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+    <label>Name *<input name="name" required maxlength="80" placeholder="e.g. Shop integration"></label>
+    <p class="muted">A token can do everything your account can ({{ g.user.role_label }}).
+      Create one per program, so you can revoke it on its own.</p>
+    <div class="actions"><button class="btn btn-primary">Create token</button></div>
+  </form>
+</div>
+{% endblock %}

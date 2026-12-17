@@ -1,4 +1,6 @@
 """Database models."""
+import hashlib
+import secrets
 from datetime import datetime, timezone
 from decimal import Decimal
 
@@ -47,6 +49,48 @@ class User(db.Model):
 
     def __repr__(self) -> str:
         return f"<User {self.username}>"
+
+
+class ApiToken(db.Model):
+    """A personal access token for the REST API. Acts with its owner's role.
+
+    Only a SHA-256 hash of the token is stored: the plain token is shown once when it
+    is created and can never be read back. (A fast hash is fine here because tokens are
+    long random strings, unlike passwords.)
+    """
+
+    __tablename__ = "api_tokens"
+
+    PREFIX = "sf_"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    name: Mapped[str] = mapped_column(String(80))  # e.g. "Shop integration"
+    token_hash: Mapped[str] = mapped_column(String(64), unique=True, index=True)
+    hint: Mapped[str] = mapped_column(String(12))  # first characters, to recognise it in the list
+    created_at: Mapped[datetime] = mapped_column(default=utcnow)
+    last_used_at: Mapped[datetime | None]
+    revoked_at: Mapped[datetime | None]
+
+    user: Mapped[User] = relationship()
+
+    @staticmethod
+    def hash(token: str) -> str:
+        return hashlib.sha256(token.encode()).hexdigest()
+
+    @classmethod
+    def generate(cls, user: User, name: str) -> tuple["ApiToken", str]:
+        """Create a token; returns (record, plain token). Caller adds and commits."""
+        plain = cls.PREFIX + secrets.token_urlsafe(32)
+        record = cls(user_id=user.id, name=name, token_hash=cls.hash(plain), hint=plain[:10])
+        return record, plain
+
+    @property
+    def active(self) -> bool:
+        return self.revoked_at is None
+
+    def __repr__(self) -> str:
+        return f"<ApiToken {self.hint}… of user {self.user_id}>"
 
 
 class MovementType:

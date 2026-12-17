@@ -25,7 +25,7 @@ def test_migrations_match_models(tmp_path):
     app = _app(tmp_path / "fresh.db")
     assert _schema_diff(app) == []
     with app.app_context():
-        assert db.session.scalar(text("SELECT version_num FROM alembic_version")) == "0004"
+        assert db.session.scalar(text("SELECT version_num FROM alembic_version")) == "0005"
 
 
 def test_check_constraints_survive(tmp_path):
