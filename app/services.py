@@ -1,7 +1,7 @@
 """Business logic. All stock changes go through record_movement()."""
 from dataclasses import dataclass
 from datetime import date, datetime, time, timedelta, timezone
-from decimal import Decimal, InvalidOperation
+from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
 from zoneinfo import ZoneInfo
 
 from flask import current_app, g, has_request_context
@@ -44,6 +44,19 @@ def _parse_int(value, field: str) -> int:
     if abs(number) > MAX_INT:
         raise InventoryError(f"{field} is too large.")
     return number
+
+
+CENT = Decimal("0.01")
+
+
+def weighted_average_cost(stock: int, avg_cost, received: int, price) -> Decimal:
+    """New average cost after receiving `received` units at `price` on top of `stock` units
+    that cost `avg_cost` each: e.g. 10 x 500 + 10 x 600 -> 550."""
+    stock = max(stock, 0)
+    if stock == 0:
+        return Decimal(price).quantize(CENT)
+    total = stock * Decimal(avg_cost or 0) + received * Decimal(price)
+    return (total / (stock + received)).quantize(CENT, rounding=ROUND_HALF_UP)
 
 
 def record_movement(
@@ -115,6 +128,11 @@ def record_movement(
             product.sale_price if movement_type == MovementType.OUT else None
         )
 
+    unit_cost = Decimal(product.cost_price or 0)
+    if movement_type == MovementType.IN and price is not None:
+        unit_cost = price
+        product.cost_price = weighted_average_cost(product.quantity, product.cost_price, qty, price)
+
     movement = StockMovement(
         product=product,
         supplier=supplier,
@@ -122,15 +140,12 @@ def record_movement(
         quantity_change=change,
         balance_after=new_balance,
         unit_price=price,
+        unit_cost=unit_cost,
         reference=(reference or "").strip() or None,
         note=(note or "").strip() or None,
         user_id=user_id if user_id is not None else _current_user_id(),
     )
     product.quantity = new_balance
-
-    # Keep the latest purchase price as the product's cost price.
-    if movement_type == MovementType.IN and price is not None:
-        product.cost_price = price
 
     db.session.add(movement)
     if commit:

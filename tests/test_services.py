@@ -25,7 +25,8 @@ def test_stock_in_increases_quantity_and_updates_cost(product, supplier):
     assert product.quantity == 15
     assert m.balance_after == 15
     assert m.supplier.name == "ACME"
-    assert product.cost_price == Decimal("12.50")
+    assert m.unit_cost == Decimal("12.50")
+    assert product.cost_price == Decimal("10.83")  # (10 x 10.00 + 5 x 12.50) / 15
 
 
 def test_stock_out_decreases_quantity_and_uses_sale_price(product):

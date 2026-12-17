@@ -29,7 +29,7 @@
     {% if mtype != 'ADJUST' %}
     <label>Unit price (€)
       <input type="number" name="unit_price" step="0.01" min="0" value="{{ form.get('unit_price', '') }}">
-      <small>Leave empty to use the product's {{ 'cost' if mtype == 'IN' else 'sale' }} price.</small>
+      <small>{% if mtype == 'IN' %}Purchase price. Leave empty to use the product's average cost.{% else %}Leave empty to use the product's sale price.{% endif %}</small>
     </label>
     {% endif %}
     {% if mtype == 'IN' %}

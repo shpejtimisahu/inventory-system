@@ -1,0 +1,134 @@
+{% extends "base.html" %}
+{% block title %}Reports{% endblock %}
+{% macro margin(value) %}{% if value is none %}<span class="muted">–</span>{% else %}<span class="{{ 'neg' if value < 0 }}">{{ value }}%</span>{% endif %}{% endmacro %}
+{% macro signed(value) %}<span class="{{ 'neg' if value < 0 else 'pos' if value > 0 }}">{{ value|money }}</span>{% endmacro %}
+{% block content %}
+<div class="page-head">
+  <h1>Reports <small>{{ report.start.strftime('%d.%m.%Y') }} – {{ report.end.strftime('%d.%m.%Y') }}</small></h1>
+  <a class="btn" href="{{ url_for('main.reports_export', **request.args) }}">Export CSV</a>
+</div>
+
+<div class="filters">
+  <div class="tabs report-tabs">
+    {% for key, label in presets.items() %}
+      <a class="tab {{ 'active' if preset == key }}" href="{{ url_for('main.reports', preset=key) }}">{{ label }}</a>
+    {% endfor %}
+  </div>
+  <form method="get" class="filters report-range">
+    <label>From <input type="date" name="from" value="{{ report.start.isoformat() }}" required></label>
+    <label>To <input type="date" name="to" value="{{ report.end.isoformat() }}" required></label>
+    <button class="btn">Show</button>
+  </form>
+</div>
+
+<section class="kpis">
+  <div class="kpi"><div class="kpi-label">Sales revenue</div><div class="kpi-value">{{ report.revenue|money }}</div></div>
+  <div class="kpi"><div class="kpi-label">Cost of goods sold</div><div class="kpi-value">{{ report.cost_of_sales|money }}</div></div>
+  <div class="kpi kpi-profit"><div class="kpi-label">Gross profit</div>
+    <div class="kpi-value">{{ signed(report.profit) }}</div>
+    <div class="muted">Margin {{ margin(report.margin) }}</div></div>
+  <div class="kpi"><div class="kpi-label">Units sold</div><div class="kpi-value">{{ '{:,}'.format(report.units_sold) }}</div></div>
+</section>
+<section class="kpis">
+  <div class="kpi"><div class="kpi-label">Purchases</div><div class="kpi-value small">{{ report.purchases|money }}</div>
+    <div class="muted">{{ '{:,}'.format(report.units_received) }} units received</div></div>
+  <div class="kpi"><div class="kpi-label">Stock count corrections</div><div class="kpi-value small">{{ signed(report.adjustments) }}</div>
+    <div class="muted">Negative = stock lost or damaged</div></div>
+  <div class="kpi"><div class="kpi-label">Slow-moving stock</div><div class="kpi-value small">{{ report.slow_value|money }}</div>
+    <div class="muted">{{ report.slow_moving|length }} products, no sale in {{ report.slow_days }} days</div></div>
+  <div class="kpi"><div class="kpi-label">Products sold</div><div class="kpi-value small">{{ report.products|length }}</div>
+    <div class="muted">different products in this period</div></div>
+</section>
+
+<div class="grid-2">
+  <section class="card">
+    <h2>Most profitable products</h2>
+    {% if report.products %}
+    {% set top = report.products[:10] %}
+    {% set best = [top[0].profit, 1]|max %}
+    <table class="table compact">
+      <thead><tr><th>Product</th><th class="num">Sold</th><th class="num">Revenue</th><th class="num">Profit</th><th class="num">Margin</th></tr></thead>
+      <tbody>
+      {% for s in top %}
+        <tr>
+          <td><a href="{{ url_for('main.product_detail', product_id=s.product.id) }}">{{ s.product.name }}</a>
+            <div class="share"><span style="width: {{ ([s.profit, 0]|max / best * 100)|round(1) }}%"></span></div></td>
+          <td class="num">{{ s.units }}</td>
+          <td class="num">{{ s.revenue|money }}</td>
+          <td class="num">{{ signed(s.profit) }}</td>
+          <td class="num">{{ margin(s.margin) }}</td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    {% else %}<p class="muted">No sales in this period.</p>{% endif %}
+  </section>
+
+  <section class="card">
+    <h2>Profit by category</h2>
+    {% if report.categories %}
+    <table class="table compact">
+      <thead><tr><th>Category</th><th class="num">Sold</th><th class="num">Revenue</th><th class="num">Profit</th><th class="num">Margin</th></tr></thead>
+      <tbody>
+      {% for c in report.categories %}
+        <tr>
+          <td>{{ c.name }}</td>
+          <td class="num">{{ c.units }}</td>
+          <td class="num">{{ c.revenue|money }}</td>
+          <td class="num">{{ signed(c.profit) }}</td>
+          <td class="num">{{ margin(c.margin) }}</td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    {% else %}<p class="muted">No sales in this period.</p>{% endif %}
+  </section>
+</div>
+
+{% if report.products|length > 10 %}
+<section class="card">
+  <h2>All products sold <span class="muted">sorted by profit</span></h2>
+  <table class="table compact">
+    <thead><tr><th>SKU</th><th>Product</th><th>Category</th><th class="num">Sold</th><th class="num">Revenue</th><th class="num">Cost</th><th class="num">Profit</th><th class="num">Margin</th></tr></thead>
+    <tbody>
+    {% for s in report.products %}
+      <tr>
+        <td>{{ s.product.sku }}</td>
+        <td><a href="{{ url_for('main.product_detail', product_id=s.product.id) }}">{{ s.product.name }}</a></td>
+        <td>{{ s.product.category or '' }}</td>
+        <td class="num">{{ s.units }}</td>
+        <td class="num">{{ s.revenue|money }}</td>
+        <td class="num">{{ s.cost|money }}</td>
+        <td class="num">{{ signed(s.profit) }}</td>
+        <td class="num">{{ margin(s.margin) }}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</section>
+{% endif %}
+
+<section class="card">
+  <h2>Slow-moving stock <span class="count">{{ report.slow_moving|length }}</span>
+    <span class="muted">in stock, but not sold for {{ report.slow_days }}+ days: money tied up on the shelf</span></h2>
+  {% if report.slow_moving %}
+  <table class="table compact">
+    <thead><tr><th>Product</th><th>Category</th><th class="num">In stock</th><th class="num">Value (cost)</th><th>Last sold</th></tr></thead>
+    <tbody>
+    {% for i in report.slow_moving %}
+      <tr>
+        <td><a href="{{ url_for('main.product_detail', product_id=i.product.id) }}">{{ i.product.name }}</a><div class="muted">{{ i.product.sku }}</div></td>
+        <td>{{ i.product.category or '' }}</td>
+        <td class="num">{{ i.product.quantity }}</td>
+        <td class="num">{{ i.product.stock_value|money }}</td>
+        <td>{% if i.last_sale %}{{ i.last_sale|dt }} <span class="muted">({{ i.days_since_sale }} days ago)</span>{% else %}<span class="muted">Never</span>{% endif %}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% else %}<p class="muted">Everything in stock has sold in the last {{ report.slow_days }} days.</p>{% endif %}
+</section>
+
+<p class="muted">Profit = sales revenue − cost of goods sold. The cost of each sale is the product's
+weighted-average purchase cost at the time of the sale. All amounts exclude VAT unless your prices include it.</p>
+{% endblock %}

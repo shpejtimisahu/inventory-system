@@ -9,7 +9,7 @@ from sqlalchemy import func, select
 
 from . import db
 from .models import MovementType, Product, StockMovement, Supplier, utcnow
-from .services import InventoryError, create_product, create_supplier, record_movement
+from .services import CENT, InventoryError, create_product, create_supplier, record_movement
 
 STARTER_DATA_DIR = Path(__file__).resolve().parent.parent / "data"
 
@@ -61,6 +61,7 @@ def register_cli(app):
                 "cost_price": cost, "sale_price": sale, "reorder_level": reorder,
             }))
 
+        base_cost = {p.id: p.cost_price for p in products}  # purchase prices vary around it
         supplier_for = {"Electronics": 0, "Accessories": 0, "Cables": 0,
                         "Office": 1, "Furniture": 2}
         now = utcnow()
@@ -74,7 +75,8 @@ def register_cli(app):
                 # Restock when low, or on the first day
                 if day == 0 or (p.quantity <= p.reorder_level and random.random() < 0.6):
                     qty = p.reorder_level * random.randint(2, 4) + random.randint(1, 5)
-                    m = record_movement(p.id, MovementType.IN, qty,
+                    price = (base_cost[p.id] * random.randint(92, 108) / 100).quantize(CENT)
+                    m = record_movement(p.id, MovementType.IN, qty, unit_price=price,
                                         supplier_id=suppliers[supplier_for[p.category]].id,
                                         reference=f"PO-{1000 + day}{p.id}")
                     m.created_at = ts

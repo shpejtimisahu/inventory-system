@@ -207,7 +207,8 @@ def _setup_filters(app: Flask) -> None:
     def money(value) -> str:
         if value is None:
             return "-"
-        return f"€{float(value):,.2f}"
+        amount = float(value)
+        return f"-€{-amount:,.2f}" if amount < 0 else f"€{amount:,.2f}"
 
     from datetime import timezone
     from zoneinfo import ZoneInfo

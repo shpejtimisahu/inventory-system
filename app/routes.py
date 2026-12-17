@@ -230,6 +230,49 @@ def movement_new():
                            products=products, suppliers=suppliers, form=request.values)
 
 
+# ---------- Reports ----------
+
+def _report_range():
+    """(start, end, preset) from ?preset=... or ?from=...&to=..., default this month."""
+    from .reports import PRESETS, preset_range
+    start, end = parse_date(request.args.get("from")), parse_date(request.args.get("to"))
+    if start and end and not request.args.get("preset"):
+        return start, end, None
+    preset = request.args.get("preset")
+    preset = preset if preset in PRESETS else "this_month"
+    return (*preset_range(preset), preset)
+
+
+@bp.get("/reports")
+@admin_required  # profit and costs are business-sensitive
+def reports():
+    from .reports import PRESETS, build_report
+    start, end, preset = _report_range()
+    return render_template("reports.html", report=build_report(start, end),
+                           preset=preset, presets=PRESETS)
+
+
+@bp.get("/reports/export")
+@admin_required
+def reports_export():
+    from .reports import build_report
+    start, end, _ = _report_range()
+    r = build_report(start, end)
+    buf = io.StringIO()
+    w = csv.writer(buf)
+    w.writerow(["SKU", "Product", "Category", "Units sold", "Revenue", "Cost of sales",
+                "Gross profit", "Margin %"])
+    for s in r.products:
+        w.writerow([_csv_text(s.product.sku), _csv_text(s.product.name),
+                    _csv_text(s.product.category or ""), s.units, s.revenue, s.cost, s.profit,
+                    "" if s.margin is None else s.margin])
+    w.writerow(["", "Total", "", r.units_sold, r.revenue, r.cost_of_sales, r.profit,
+                "" if r.margin is None else r.margin])
+    name = f"sales_report_{r.start:%Y-%m-%d}_{r.end:%Y-%m-%d}.csv"
+    return Response(buf.getvalue(), mimetype="text/csv",
+                    headers={"Content-Disposition": f"attachment; filename={name}"})
+
+
 # ---------- Suppliers ----------
 
 @bp.route("/suppliers", methods=["GET", "POST"])

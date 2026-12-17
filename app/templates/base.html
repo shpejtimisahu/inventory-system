@@ -16,6 +16,7 @@
     <a href="{{ url_for('main.products') }}" class="{{ 'active' if ep.startswith('main.product') }}">Products</a>
     <a href="{{ url_for('main.movements') }}" class="{{ 'active' if ep.startswith('main.movement') }}">Movements</a>
     <a href="{{ url_for('main.suppliers') }}" class="{{ 'active' if ep == 'main.suppliers' }}">Suppliers</a>
+    {% if g.user.is_admin %}<a href="{{ url_for('main.reports') }}" class="{{ 'active' if ep.startswith('main.report') }}">Reports</a>{% endif %}
     {% if g.user.is_admin %}<a href="{{ url_for('users.list_users') }}" class="{{ 'active' if ep.startswith('users.') }}">Users</a>{% endif %}
   </nav>
   <div class="quick">

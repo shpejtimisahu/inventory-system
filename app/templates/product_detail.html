@@ -13,7 +13,7 @@
 <section class="kpis">
   <div class="kpi"><div class="kpi-label">In stock</div><div class="kpi-value">{{ product.quantity }} <small>{{ product.unit }}</small></div></div>
   <div class="kpi"><div class="kpi-label">Reorder level</div><div class="kpi-value">{{ product.reorder_level }}</div></div>
-  <div class="kpi"><div class="kpi-label">Cost / Sale</div><div class="kpi-value small">{{ product.cost_price|money }} / {{ product.sale_price|money }}</div></div>
+  <div class="kpi"><div class="kpi-label">Avg cost / Sale</div><div class="kpi-value small">{{ product.cost_price|money }} / {{ product.sale_price|money }}</div></div>
   <div class="kpi"><div class="kpi-label">Stock value</div><div class="kpi-value">{{ product.stock_value|money }}</div></div>
 </section>
 

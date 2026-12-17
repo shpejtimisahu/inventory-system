@@ -129,6 +129,7 @@ class Product(db.Model):
     name: Mapped[str] = mapped_column(String(150))
     category: Mapped[str | None] = mapped_column(String(80), index=True)
     unit: Mapped[str] = mapped_column(String(20), default="pcs")
+    # Weighted-average purchase cost; recalculated by services.record_movement() on stock in
     cost_price: Mapped[Decimal] = mapped_column(Numeric(10, 2), default=0)
     sale_price: Mapped[Decimal] = mapped_column(Numeric(10, 2), default=0)
     reorder_level: Mapped[int] = mapped_column(default=0)
@@ -172,7 +173,10 @@ class StockMovement(db.Model):
     type: Mapped[str] = mapped_column(String(10), index=True)
     quantity_change: Mapped[int]  # signed: + for IN, - for OUT, +/- for ADJUST
     balance_after: Mapped[int]
-    unit_price: Mapped[Decimal | None] = mapped_column(Numeric(10, 2))
+    unit_price: Mapped[Decimal | None] = mapped_column(Numeric(10, 2))  # purchase or sale price
+    # The product's average cost when the movement was made, so profit (sale price minus
+    # cost) stays correct after later purchases change the average.
+    unit_cost: Mapped[Decimal | None] = mapped_column(Numeric(10, 2))
     reference: Mapped[str | None] = mapped_column(String(60))  # invoice / order no.
     note: Mapped[str | None] = mapped_column(Text)
     created_at: Mapped[datetime] = mapped_column(default=utcnow, index=True)

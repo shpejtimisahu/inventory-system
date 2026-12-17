@@ -29,7 +29,7 @@ def test_migrations_match_models(tmp_path):
     app = _app(tmp_path / "fresh.db")
     assert _schema_diff(app) == []
     with app.app_context():
-        assert db.session.scalar(text("SELECT version_num FROM alembic_version")) == "0005"
+        assert db.session.scalar(text("SELECT version_num FROM alembic_version")) == "0006"
 
 
 def test_check_constraints_survive(tmp_path):
@@ -105,7 +105,7 @@ def test_migrations_on_server_database():
                           "SQLALCHEMY_DATABASE_URI": TEST_DATABASE_URL})
         assert _schema_diff(app) == []
         with app.app_context():
-            assert db.session.scalar(text("SELECT version_num FROM alembic_version")) == "0005"
+            assert db.session.scalar(text("SELECT version_num FROM alembic_version")) == "0006"
             db.session.remove()
             db.engine.dispose()
     finally:

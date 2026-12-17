@@ -26,8 +26,17 @@ programs can connect through a documented **REST API**.
 - **Dashboard**: KPIs, stock value at cost, 14-day in/out chart, recent activity
 - **Movement history** with filters (product, type, date range), pagination and **CSV export**
 
+**Reports (admins)**
+- **Profit report**: sales revenue, cost of goods sold, gross profit and margin for this month,
+  last month, the last 30 days, this year or any date range
+- **Most profitable products** and **profit by category**
+- **Slow-moving stock**: products in stock that haven't sold for 90 days, with the money tied up in them
+- Stock lost or found in stock counts, purchases in the period, and **CSV export**
+
 **Catalogue**
 - Products (SKU, category, cost/sale price, reorder level) and suppliers
+- **Weighted-average cost**: each purchase updates the product's average cost
+  (10 × €500 + 10 × €600 → €550), so stock value and profit use what you really paid
 - **Bulk import from CSV or Excel (.xlsx)**: upload page with template, accepts `,` or `;`
   separators and `5.50` / `5,50` prices; existing SKUs are skipped, errors reported per row,
   each row saved completely or not at all
@@ -57,7 +66,7 @@ programs can connect through a documented **REST API**.
 | API        | REST + OpenAPI 3 / Swagger UI (flask-smorest, marshmallow), bearer-token auth |
 | Frontend   | Jinja2 templates, plain CSS, server-rendered SVG chart (no JavaScript needed) |
 | Server     | waitress (production), Docker / Docker Compose |
-| Quality    | pytest (127 tests, coverage report), ruff linter, GitHub Actions CI on Linux, Windows and PostgreSQL |
+| Quality    | pytest (142 tests, coverage report), ruff linter, GitHub Actions CI on Linux, Windows and PostgreSQL |
 
 ## Design decisions
 
@@ -73,6 +82,9 @@ programs can connect through a documented **REST API**.
 - **Business logic separate from HTTP** (`services.py` vs `routes.py`), so it is tested directly.
 - **Access control on the server**: admin-only pages are protected by `@admin_required`
   (403 otherwise); hiding buttons in the templates is only for convenience.
+- **Cost of each sale is frozen.** Every movement stores the product's average cost at that
+  moment (`unit_cost`), so later purchases never change past profit. Migration 0006 fills it
+  in for older movements by replaying each product's history.
 - **Timezones**: timestamps are stored in UTC; the dashboard chart, date filters and all
   displayed times use the configured local timezone.
 
@@ -237,7 +249,8 @@ app/
   users.py         Users page for admins (create, role, reset password, disable)
   models.py        User, ApiToken, Product, Supplier, StockMovement
   services.py      business rules (record_movement, create_product, dashboard stats)
-  routes.py        HTTP routes (dashboard, products, movements, suppliers, CSV export)
+  reports.py       profit, best sellers, categories, slow-moving stock
+  routes.py        HTTP routes (dashboard, products, movements, suppliers, reports, CSV export)
   importer.py      CSV / Excel import
   cli.py           command-line tools
   templates/       Jinja2 templates
