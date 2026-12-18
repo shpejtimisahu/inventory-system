@@ -24,7 +24,7 @@
     <a class="btn btn-out" href="{{ url_for('main.movement_new', type='OUT') }}">− Stock out</a>
     <form method="post" action="{{ url_for('auth.logout') }}" class="logout">
       <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
-      <a class="user" href="{{ url_for('auth.api_tokens') }}" title="API tokens">API</a>
+      {% if g.user.is_admin %}<a class="user" href="{{ url_for('auth.api_tokens') }}" title="API tokens">API</a>{% endif %}
       <a class="user" href="{{ url_for('auth.change_password') }}" title="Change password">{{ g.user.username }} · {{ g.user.role_label }}</a>
       <button class="btn btn-sm">Sign out</button>
     </form>

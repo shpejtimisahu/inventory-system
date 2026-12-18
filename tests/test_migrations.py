@@ -29,7 +29,7 @@ def test_migrations_match_models(tmp_path):
     app = _app(tmp_path / "fresh.db")
     assert _schema_diff(app) == []
     with app.app_context():
-        assert db.session.scalar(text("SELECT version_num FROM alembic_version")) == "0006"
+        assert db.session.scalar(text("SELECT version_num FROM alembic_version")) == "0007"
 
 
 def test_check_constraints_survive(tmp_path):
@@ -105,8 +105,36 @@ def test_migrations_on_server_database():
                           "SQLALCHEMY_DATABASE_URI": TEST_DATABASE_URL})
         assert _schema_diff(app) == []
         with app.app_context():
-            assert db.session.scalar(text("SELECT version_num FROM alembic_version")) == "0006"
+            assert db.session.scalar(text("SELECT version_num FROM alembic_version")) == "0007"
             db.session.remove()
             db.engine.dispose()
     finally:
         _drop_everything(TEST_DATABASE_URL)
+
+
+def test_old_tokens_marked_as_created_by_owner(tmp_path):
+    """Tokens from before 0007 (self-made by any user) show their owner as creator."""
+    from app.models import ApiToken
+    path = tmp_path / "tokens.db"
+    app = _app(path)
+    with app.app_context():
+        u = User(username="staffer", role=Role.STAFF)
+        u.set_password("long-enough")
+        db.session.add(u)
+        db.session.commit()
+        db.session.add(ApiToken.generate(u, "self-made")[0])
+        db.session.commit()
+        db.engine.dispose()
+
+    engine = create_engine(f"sqlite:///{path}")
+    with engine.begin() as conn:
+        conn.execute(text("UPDATE alembic_version SET version_num = '0006'"))
+        conn.execute(text("ALTER TABLE api_tokens DROP COLUMN created_by_id"))
+    engine.dispose()
+
+    app = _app(path)
+    with app.app_context():
+        token = db.session.scalar(db.select(ApiToken))
+        assert token.created_by_id == token.user_id
+        db.engine.dispose()
+    assert _schema_diff(app) == []

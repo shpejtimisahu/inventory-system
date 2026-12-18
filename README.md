@@ -55,7 +55,8 @@ programs can connect through a documented **REST API**.
 **REST API**
 - JSON API under `/api/v1` for products, stock movements, suppliers and stats
 - Interactive **Swagger documentation** at `/api/docs` (OpenAPI 3)
-- Personal API tokens (stored hashed, revocable), with the same roles and rules as the website
+- API tokens **issued only by admins** (stored hashed, revocable). Each token acts as one
+  user, with that user's role; admins see every token, who created it and when it was last used
 
 ## Tech stack
 
@@ -66,7 +67,7 @@ programs can connect through a documented **REST API**.
 | API        | REST + OpenAPI 3 / Swagger UI (flask-smorest, marshmallow), bearer-token auth |
 | Frontend   | Jinja2 templates, plain CSS, server-rendered SVG chart (no JavaScript needed) |
 | Server     | waitress (production), Docker / Docker Compose |
-| Quality    | pytest (142 tests, coverage report), ruff linter, GitHub Actions CI on Linux, Windows and PostgreSQL |
+| Quality    | pytest (148 tests, coverage report), ruff linter, GitHub Actions CI on Linux, Windows and PostgreSQL |
 
 ## Design decisions
 
@@ -157,15 +158,17 @@ flask --app run db upgrade
 Interactive documentation: **`/api/docs`** (try every endpoint in the browser) and the
 OpenAPI spec at `/api/openapi.json`.
 
-**1. Get a token.** In the app click **API** in the top bar → *Create token*, or:
+**1. Get a token.** Only admins can create tokens: click **API** in the top bar, choose the
+user the token acts as, then *Create token*. Or, with access to the server:
 
 ```bash
 flask --app run create-token admin "Shop integration"
 ```
 
-The token is shown once and stored only as a hash. It has the same role as its owner
-(staff: read + record movements; admin: also products and suppliers) and can be revoked at
-any time.
+The token is shown once and stored only as a hash. It has the same role as the user it
+belongs to (staff: read + record movements; admin: also products and suppliers), so give a
+program a staff user's token unless it needs more. Admins can revoke any token at any time;
+disabling a user also stops all of their tokens.
 
 **2. Call the API** with the token in the `Authorization` header:
 

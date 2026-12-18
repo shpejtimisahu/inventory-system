@@ -214,18 +214,56 @@ def test_token_page_creates_and_revokes(client, user):
     assert r.headers["Cache-Control"] == "no-store"
     record = db.session.scalar(select(ApiToken))
     assert record.name == "My script" and record.user_id == user.id
+    assert record.created_by_id == user.id
     r = client.post(f"/account/tokens/{record.id}/revoke", follow_redirects=True)
     assert b"revoked" in r.data
     db.session.refresh(record)
     assert not record.active
 
 
-def test_cannot_revoke_someone_elses_token(staff_client, user):
+def test_admin_creates_token_for_staff_user(client, user, staff_user):
+    r = client.post("/account/tokens", data={"name": "Cash register", "user_id": staff_user.id})
+    assert b"New token for worker (Staff)" in r.data
+    record = db.session.scalar(select(ApiToken))
+    assert record.user_id == staff_user.id and record.created_by_id == user.id
+
+
+def test_admin_cannot_create_token_for_disabled_user(client, staff_user):
+    staff_user.active = False
+    db.session.commit()
+    r = client.post("/account/tokens", data={"name": "X", "user_id": staff_user.id})
+    assert b"Choose an active user" in r.data
+    assert db.session.scalar(select(ApiToken)) is None
+
+
+def test_staff_cannot_create_or_see_tokens(staff_client, staff_user):
+    assert staff_client.get("/account/tokens").status_code == 403
+    assert staff_client.post("/account/tokens", data={"name": "Mine"}).status_code == 403
+    assert db.session.scalar(select(ApiToken)) is None
+    assert b'href="/account/tokens"' not in staff_client.get("/").data  # no menu link
+
+
+def test_staff_cannot_revoke_tokens(staff_client, user):
     _token(user)
     record = db.session.scalar(select(ApiToken))
-    assert staff_client.post(f"/account/tokens/{record.id}/revoke").status_code == 404
+    assert staff_client.post(f"/account/tokens/{record.id}/revoke").status_code == 403
     db.session.refresh(record)
     assert record.active
+
+
+def test_admin_sees_and_revokes_any_token(client, staff_user):
+    """Including tokens a staff member made for themselves before tokens became admin-only."""
+    _token(staff_user, name="Old staff token")
+    html = client.get("/account/tokens").get_data(as_text=True)
+    assert "Old staff token" in html and "worker" in html
+    record = db.session.scalar(select(ApiToken))
+    client.post(f"/account/tokens/{record.id}/revoke")
+    db.session.refresh(record)
+    assert not record.active
+
+
+def test_revoke_missing_token_is_404(client):
+    assert client.post("/account/tokens/999/revoke").status_code == 404
 
 
 def test_create_token_cli(app, user):

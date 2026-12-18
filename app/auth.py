@@ -23,6 +23,7 @@ from flask import (
     url_for,
 )
 from sqlalchemy import func, select
+from sqlalchemy.orm import joinedload
 from werkzeug.security import generate_password_hash
 
 from . import db
@@ -194,43 +195,58 @@ def change_password():
     return render_template("change_password.html")
 
 
-# ---------- API tokens (each user manages their own) ----------
+# ---------- API tokens (admins only) ----------
+# A token lets a program act as one user, with that user's role. Only admins can issue and
+# see tokens, so no one can quietly hand out access to the API.
 
-MAX_ACTIVE_TOKENS = 10
+MAX_ACTIVE_TOKENS = 10  # per user
 
 
 @bp.route("/account/tokens", methods=["GET", "POST"])
+@admin_required
 def api_tokens():
-    new_token = None
+    new_token = owner = None
+    active_users = db.session.scalars(
+        select(User).where(User.active.is_(True)).order_by(User.username)).all()
     if request.method == "POST":
         name = (request.form.get("name") or "").strip()
-        active = db.session.scalar(select(func.count(ApiToken.id)).where(
-            ApiToken.user_id == g.user.id, ApiToken.revoked_at.is_(None)))
-        if not name or len(name) > 80:
+        owner = db.session.get(User, request.form.get("user_id", type=int) or g.user.id)
+        if owner is None or not owner.active:
+            flash("Choose an active user for the token.", "error")
+        elif not name or len(name) > 80:
             flash("Give the token a name (max 80 characters), e.g. 'Shop integration'.", "error")
-        elif active >= MAX_ACTIVE_TOKENS:
-            flash(f"You already have {MAX_ACTIVE_TOKENS} active tokens. Revoke one first.", "error")
+        elif db.session.scalar(select(func.count(ApiToken.id)).where(
+                ApiToken.user_id == owner.id, ApiToken.revoked_at.is_(None))) >= MAX_ACTIVE_TOKENS:
+            flash(f"'{owner.username}' already has {MAX_ACTIVE_TOKENS} active tokens. "
+                  "Revoke one first.", "error")
         else:
-            record, new_token = ApiToken.generate(g.user, name)
+            record, new_token = ApiToken.generate(owner, name, created_by=g.user)
             db.session.add(record)
             db.session.commit()
-            current_app.logger.info("User %r created API token %r", g.user.username, name)
-    tokens = db.session.scalars(select(ApiToken).where(ApiToken.user_id == g.user.id)
-                                .order_by(ApiToken.revoked_at.is_not(None), ApiToken.created_at.desc())).all()
+            current_app.logger.info("Admin %r created API token %r for user %r",
+                                    g.user.username, name, owner.username)
+    tokens = db.session.scalars(
+        select(ApiToken).options(joinedload(ApiToken.user), joinedload(ApiToken.created_by))
+        .order_by(ApiToken.revoked_at.is_not(None), ApiToken.created_at.desc())).all()
     # The plain token is rendered once, in this response only; it is never stored.
-    response = make_response(render_template("api_tokens.html", tokens=tokens, new_token=new_token))
+    response = make_response(render_template(
+        "api_tokens.html", tokens=tokens, new_token=new_token,
+        new_owner=owner if new_token else None, users=active_users))
     response.headers["Cache-Control"] = "no-store"  # keep it out of the browser cache
     return response
 
 
 @bp.post("/account/tokens/<int:token_id>/revoke")
+@admin_required
 def revoke_api_token(token_id):
     record = db.session.get(ApiToken, token_id)
-    if record is None or record.user_id != g.user.id:
+    if record is None:
         abort(404)
     if record.revoked_at is None:
         record.revoked_at = utcnow()
         db.session.commit()
+        current_app.logger.info("Admin %r revoked API token %r of user %r",
+                                g.user.username, record.name, record.user.username)
         flash(f"Token '{record.name}' revoked. Programs using it can no longer connect.", "success")
     return redirect(url_for("auth.api_tokens"))
 

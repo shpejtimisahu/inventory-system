@@ -64,7 +64,9 @@ class ApiToken(db.Model):
     PREFIX = "sf_"
 
     id: Mapped[int] = mapped_column(primary_key=True)
-    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)  # acts as this user
+    # The admin who issued it; NULL = created on the command line (server access)
+    created_by_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"))
     name: Mapped[str] = mapped_column(String(80))  # e.g. "Shop integration"
     token_hash: Mapped[str] = mapped_column(String(64), unique=True, index=True)
     hint: Mapped[str] = mapped_column(String(12))  # first characters, to recognise it in the list
@@ -72,17 +74,20 @@ class ApiToken(db.Model):
     last_used_at: Mapped[datetime | None]
     revoked_at: Mapped[datetime | None]
 
-    user: Mapped[User] = relationship()
+    user: Mapped[User] = relationship(foreign_keys=[user_id])
+    created_by: Mapped[User | None] = relationship(foreign_keys=[created_by_id])
 
     @staticmethod
     def hash(token: str) -> str:
         return hashlib.sha256(token.encode()).hexdigest()
 
     @classmethod
-    def generate(cls, user: User, name: str) -> tuple["ApiToken", str]:
+    def generate(cls, user: User, name: str,
+                 created_by: User | None = None) -> tuple["ApiToken", str]:
         """Create a token; returns (record, plain token). Caller adds and commits."""
         plain = cls.PREFIX + secrets.token_urlsafe(32)
-        record = cls(user_id=user.id, name=name, token_hash=cls.hash(plain), hint=plain[:10])
+        record = cls(user_id=user.id, created_by_id=created_by.id if created_by else None,
+                     name=name, token_hash=cls.hash(plain), hint=plain[:10])
         return record, plain
 
     @property
