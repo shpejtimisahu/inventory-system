@@ -137,3 +137,7 @@ input:disabled { background: #f3f4f6; color: var(--muted); }
 .report-range { margin: 0 0 0 auto; }
 .share { height: 4px; background: #eef1f6; border-radius: 2px; margin-top: 4px; max-width: 220px; }
 .share span { display: block; height: 100%; background: var(--in); border-radius: 2px; }
+
+/* Audit log */
+.audit-details { font-size: 13px; }
+.audit-details div { white-space: nowrap; }

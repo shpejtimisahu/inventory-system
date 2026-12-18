@@ -1,0 +1,65 @@
+{% extends "base.html" %}
+{% block title %}Audit log{% endblock %}
+{% macro field(name) %}{{ name.replace('_', ' ')|capitalize }}{% endmacro %}
+{% macro show(value) %}{% if value is none or value == '' %}<span class="muted">empty</span>{% else %}{{ value }}{% endif %}{% endmacro %}
+{% block content %}
+<div class="page-head">
+  <h1>Audit log</h1>
+</div>
+<p class="muted">Who changed what, and when. Entries cannot be edited or deleted. Stock in / out and
+  adjustments are on the <a href="{{ url_for('main.movements') }}">Movements</a> page, with the user who made them.</p>
+
+<form class="filters" method="get">
+  <select name="group" aria-label="Area">
+    <option value="">Everything</option>
+    {% for key, label in actions.GROUPS.items() %}<option value="{{ key }}" {{ 'selected' if args.get('group') == key }}>{{ label }}</option>{% endfor %}
+  </select>
+  <select name="user_id" aria-label="User">
+    <option value="">All users</option>
+    {% for u in users %}<option value="{{ u.id }}" {{ 'selected' if args.get('user_id') == u.id|string }}>{{ u.username }}</option>{% endfor %}
+    <option value="none" {{ 'selected' if args.get('user_id') == 'none' }}>Command line / system</option>
+  </select>
+  <input type="search" name="q" value="{{ args.get('q', '') }}" placeholder="Search product, user, token…" aria-label="Search">
+  <label>From <input type="date" name="from" value="{{ args.get('from', '') }}"></label>
+  <label>To <input type="date" name="to" value="{{ args.get('to', '') }}"></label>
+  <button class="btn">Filter</button>
+  {% if args %}<a href="{{ url_for('main.audit_log') }}" class="muted">Clear</a>{% endif %}
+</form>
+
+<div class="card flush">
+<table class="table">
+  <thead><tr><th>When</th><th>User</th><th>Action</th><th>What</th><th>Details</th><th>IP address</th></tr></thead>
+  <tbody>
+  {% for e in pagination.items %}
+    <tr>
+      <td class="nowrap">{{ e.created_at|dt }}</td>
+      <td>{% if e.user %}{{ e.user.username }}{% else %}<span class="muted">{{ 'command line / system' if not e.ip else '–' }}</span>{% endif %}</td>
+      <td class="nowrap"><span class="badge {{ 'badge-out' if e.action in actions.WARN else 'badge-adjust' if e.action.startswith('token') else 'badge-in' }}">{{ actions.LABELS.get(e.action, e.action) }}</span></td>
+      <td>{{ e.target or '' }}</td>
+      <td class="audit-details">
+        {% if e.details %}
+          {% for name, change in (e.details.get('changes') or {}).items() %}
+            <div>{{ field(name) }}: {{ show(change[0]) }} → <strong>{{ show(change[1]) }}</strong></div>
+          {% endfor %}
+          {% for name, value in e.details.items() if name != 'changes' %}
+            <div><span class="muted">{{ field(name) }}:</span> {{ value }}</div>
+          {% endfor %}
+        {% endif %}
+      </td>
+      <td class="muted">{{ e.ip or '' }}</td>
+    </tr>
+  {% else %}
+    <tr><td colspan="6" class="muted">Nothing recorded{{ ' for these filters' if args }} yet.</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+
+{% if pagination.pages > 1 %}
+<nav class="pager">
+  {% if pagination.has_prev %}<a class="btn btn-sm" href="{{ url_for('main.audit_log', page=pagination.prev_num, **args) }}">← Prev</a>{% endif %}
+  <span class="muted">Page {{ pagination.page }} of {{ pagination.pages }} · {{ pagination.total }} entries</span>
+  {% if pagination.has_next %}<a class="btn btn-sm" href="{{ url_for('main.audit_log', page=pagination.next_num, **args) }}">Next →</a>{% endif %}
+</nav>
+{% endif %}
+{% endblock %}

@@ -6,7 +6,7 @@ least one active admin (the one doing the change).
 from flask import Blueprint, abort, flash, g, redirect, render_template, request, url_for
 from sqlalchemy import select
 
-from . import db
+from . import audit, db
 from .auth import admin_required, validate_new_user, validate_password
 from .models import Role, User
 
@@ -30,6 +30,7 @@ def create_user(username: str, password: str, role: str = Role.STAFF) -> User:
     user = User(username=username, role=role, active=True)
     user.set_password(password)
     db.session.add(user)
+    audit.log(audit.Action.USER_CREATE, username, {"role": role})
     db.session.commit()
     return user
 
@@ -65,8 +66,10 @@ def set_role(user_id):
     role = request.form.get("role")
     if role not in Role.ALL:
         abort(400)
-    user.role = role
-    db.session.commit()
+    if role != user.role:
+        audit.log(audit.Action.USER_ROLE, user.username, {"changes": {"role": [user.role, role]}})
+        user.role = role
+        db.session.commit()
     flash(f"'{user.username}' is now {user.role_label}.", "success")
     return redirect(url_for("users.list_users"))
 
@@ -75,8 +78,13 @@ def set_role(user_id):
 @admin_required
 def set_active(user_id):
     user = _other_user(user_id)
-    user.active = request.form.get("active") == "1"
-    db.session.commit()
+    active = request.form.get("active") == "1"
+    if active != user.active:
+        audit.log(audit.Action.USER_STATUS, user.username,
+                  {"changes": {"status": ["enabled" if user.active else "disabled",
+                                          "enabled" if active else "disabled"]}})
+        user.active = active
+        db.session.commit()
     flash(f"'{user.username}' {'enabled' if user.active else 'disabled'}.", "success")
     return redirect(url_for("users.list_users"))
 
@@ -91,6 +99,7 @@ def reset_password(user_id):
         flash(error, "error")
     else:
         user.set_password(password)
+        audit.log(audit.Action.USER_PASSWORD_RESET, user.username)
         db.session.commit()
         flash(f"Password for '{user.username}' reset. Ask them to change it after signing in.",
               "success")

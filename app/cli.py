@@ -7,7 +7,7 @@ from pathlib import Path
 import click
 from sqlalchemy import func, select
 
-from . import db
+from . import audit, db
 from .models import MovementType, Product, StockMovement, Supplier, utcnow
 from .services import CENT, InventoryError, create_product, create_supplier, record_movement
 
@@ -38,6 +38,8 @@ def _reset_inventory_tables():
     db.session.remove()
     db.metadata.drop_all(db.engine, tables=tables)
     db.metadata.create_all(db.engine, tables=tables)
+    audit.log(audit.Action.DATA_RESET, "Products, suppliers and stock movements",
+              {"via": "command line"}, commit=True)
 
 
 def register_cli(app):
@@ -99,6 +101,8 @@ def register_cli(app):
                 record_movement(p.id, MovementType.OUT, p.quantity - p.reorder_level + 1,
                                 reference="INV-BULK", note="Bulk order")
 
+        audit.log(audit.Action.DATA_SEED, f"{len(products)} products, {len(suppliers)} suppliers",
+                  {"via": "command line"}, commit=True)
         click.echo(f"Seeded {len(products)} products, {len(suppliers)} suppliers, "
                    f"{db.session.scalar(select(func.count(StockMovement.id)))} movements.")
 
@@ -159,6 +163,7 @@ def register_cli(app):
         if user is None:
             raise click.ClickException(f"No user '{username}'.")
         user.set_password(password)
+        audit.log(audit.Action.USER_PASSWORD_RESET, username, {"via": "command line"})
         db.session.commit()
         click.echo(f"Password for '{username}' updated.")
 
@@ -176,6 +181,8 @@ def register_cli(app):
             raise click.ClickException("NAME is required (max 80 characters).")
         record, plain = ApiToken.generate(user, name)
         db.session.add(record)
+        audit.log(audit.Action.TOKEN_CREATE, name, {"acts_as": user.username, "role": user.role,
+                                                    "token": record.hint + "…", "via": "command line"})
         db.session.commit()
         click.echo(f"Token for '{user.username}' ({user.role_label}). Copy it now, it is not shown again:")
         click.echo(plain)

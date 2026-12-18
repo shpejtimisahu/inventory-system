@@ -7,7 +7,7 @@ from zoneinfo import ZoneInfo
 from flask import current_app, g, has_request_context
 from sqlalchemy import func, select
 
-from . import db
+from . import audit, db
 from .models import MovementType, Product, StockMovement, Supplier, utcnow
 
 
@@ -182,6 +182,9 @@ def create_product(data: dict, *, opening_supplier_id: int | None = None,
     _apply_product_fields(product, data)
     db.session.add(product)
     db.session.flush()  # assigns product.id, nothing is committed yet
+    audit.log(audit.Action.PRODUCT_CREATE, _label(product),
+              {"cost_price": product.cost_price, "sale_price": product.sale_price,
+               "opening_stock": opening})
 
     if opening:
         record_movement(product.id, MovementType.IN, opening, supplier_id=opening_supplier_id,
@@ -197,10 +200,25 @@ def update_product(product: Product, data: dict) -> Product:
         raise InventoryError("Name is required.")
     if len(name) > 150:
         raise InventoryError("Name is too long (max 150 characters).")
+    before = _product_fields(product)
     product.name = name
     _apply_product_fields(product, data)
+    changed = audit.changes(before, _product_fields(product))
+    if changed:
+        audit.log(audit.Action.PRODUCT_UPDATE, _label(product), {"changes": changed})
     db.session.commit()
     return product
+
+
+AUDITED_PRODUCT_FIELDS = ("name", "category", "unit", "cost_price", "sale_price", "reorder_level")
+
+
+def _product_fields(product: Product) -> dict:
+    return {f: getattr(product, f) for f in AUDITED_PRODUCT_FIELDS}
+
+
+def _label(product: Product) -> str:
+    return f"{product.sku} {product.name}"
 
 
 def _apply_product_fields(product: Product, data: dict) -> None:
@@ -232,6 +250,8 @@ def create_supplier(data: dict, *, commit: bool = True) -> Supplier:
         phone=(data.get("phone") or "").strip() or None,
     )
     db.session.add(supplier)
+    audit.log(audit.Action.SUPPLIER_CREATE, name,
+              {k: v for k, v in (("email", supplier.email), ("phone", supplier.phone)) if v})
     if commit:
         db.session.commit()
     else:

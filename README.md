@@ -47,6 +47,9 @@ programs can connect through a documented **REST API**.
   - **Staff**: view everything, record stock in / out / adjustments, export CSV
   - **Admin**: also create and edit products and prices, import, add suppliers, and manage
     users on the **Users** page (add, change role, reset password, disable)
+- **Audit log** (admins): who did what and when, with the old and new value. It covers sign-ins
+  and failed attempts, users, roles, password resets, API tokens, products and prices,
+  suppliers, and data resets. Entries can't be edited or deleted, and passwords are never logged
 - Every user can change their own password (click your name in the top bar)
 - Hashed passwords, **login rate limiting** (5 failed attempts → 15-minute block per IP),
   CSRF protection on all forms, protection against CSV/Excel formula injection in exports
@@ -67,7 +70,7 @@ programs can connect through a documented **REST API**.
 | API        | REST + OpenAPI 3 / Swagger UI (flask-smorest, marshmallow), bearer-token auth |
 | Frontend   | Jinja2 templates, plain CSS, server-rendered SVG chart (no JavaScript needed) |
 | Server     | waitress (production), Docker / Docker Compose |
-| Quality    | pytest (148 tests, coverage report), ruff linter, GitHub Actions CI on Linux, Windows and PostgreSQL |
+| Quality    | pytest (164 tests, coverage report), ruff linter, GitHub Actions CI on Linux, Windows and PostgreSQL |
 
 ## Design decisions
 
@@ -86,6 +89,9 @@ programs can connect through a documented **REST API**.
 - **Cost of each sale is frozen.** Every movement stores the product's average cost at that
   moment (`unit_cost`), so later purchases never change past profit. Migration 0006 fills it
   in for older movements by replaying each product's history.
+- **Audit entries are saved in the same transaction as the change**, so a change is never
+  saved without its entry. Stock movements are not repeated there: the ledger already records
+  them with their user.
 - **Timezones**: timestamps are stored in UTC; the dashboard chart, date filters and all
   displayed times use the configured local timezone.
 
@@ -247,10 +253,11 @@ take precedence over `.env`.
 ```
 app/
   __init__.py      application factory, config, CSRF, error pages, migrations on start-up
+  audit.py         audit log: actions, log(), what changed
   auth.py          sign-in / sign-out, login required, admin_required, rate limiting, API tokens page
   api/             REST API: schemas.py (JSON shapes), resources.py (endpoints), token auth
   users.py         Users page for admins (create, role, reset password, disable)
-  models.py        User, ApiToken, Product, Supplier, StockMovement
+  models.py        User, ApiToken, AuditEntry, Product, Supplier, StockMovement
   services.py      business rules (record_movement, create_product, dashboard stats)
   reports.py       profit, best sellers, categories, slow-moving stock
   routes.py        HTTP routes (dashboard, products, movements, suppliers, reports, CSV export)

@@ -61,5 +61,6 @@ ignore = [
 [tool.ruff.lint.per-file-ignores]
 "tests/*" = ["S105", "S106", "S311"]  # hard-coded test passwords and random are fine in tests
 "app/cli.py" = ["S311"]              # random is only used for demo data
+"app/audit.py" = ["S105"]            # action names like "token.create" are not passwords
 "run.py" = ["E402"]                  # .env must be loaded before the app is imported
 "wsgi.py" = ["E402"]

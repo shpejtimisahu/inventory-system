@@ -273,6 +273,40 @@ def reports_export():
                     headers={"Content-Disposition": f"attachment; filename={name}"})
 
 
+# ---------- Audit log ----------
+
+@bp.get("/audit")
+@admin_required
+def audit_log():
+    from .audit import Action
+    from .models import AuditEntry, User
+    stmt = select(AuditEntry).options(joinedload(AuditEntry.user)).order_by(
+        AuditEntry.created_at.desc(), AuditEntry.id.desc())
+    group = request.args.get("group", "")
+    if group in Action.GROUPS:
+        stmt = stmt.where(AuditEntry.action.startswith(group + "."))
+    user_id = request.args.get("user_id", "")
+    if user_id == "none":  # the command line / the app itself
+        stmt = stmt.where(AuditEntry.user_id.is_(None))
+    elif user_id.isdigit():
+        stmt = stmt.where(AuditEntry.user_id == int(user_id))
+    q = request.args.get("q", "").strip()
+    if q:
+        stmt = stmt.where(AuditEntry.target.ilike(f"%{q}%"))
+    date_from, date_to = parse_date(request.args.get("from")), parse_date(request.args.get("to"))
+    if date_from:
+        stmt = stmt.where(AuditEntry.created_at >= local_day_start_utc(date_from))
+    if date_to:
+        stmt = stmt.where(AuditEntry.created_at < local_day_start_utc(date_to + timedelta(days=1)))
+
+    pagination = db.paginate(stmt, page=request.args.get("page", 1, type=int),
+                             per_page=current_app.config["PER_PAGE"] * 2, error_out=False)
+    users = db.session.scalars(select(User).order_by(User.username)).all()
+    args = {k: v for k, v in request.args.items() if k != "page" and v}
+    return render_template("audit.html", pagination=pagination, actions=Action, users=users,
+                           args=args)
+
+
 # ---------- Suppliers ----------
 
 @bp.route("/suppliers", methods=["GET", "POST"])

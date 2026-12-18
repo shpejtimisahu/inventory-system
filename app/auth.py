@@ -26,7 +26,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import joinedload
 from werkzeug.security import generate_password_hash
 
-from . import db
+from . import audit, db
 from .models import ApiToken, User, utcnow
 
 bp = Blueprint("auth", __name__)
@@ -152,14 +152,20 @@ def login():
             if not user_ok:
                 _throttle().failed(client)
                 current_app.logger.warning("Failed sign-in for %r from %s", username, client)
+                audit.log(audit.Action.LOGIN_FAILED, username[:80] or None,
+                          {"reason": "unknown user" if user is None else "wrong password"},
+                          commit=True)  # no user: we don't know who tried
                 flash("Invalid username or password.", "error")
             elif not user.active:
+                audit.log(audit.Action.LOGIN_FAILED, user.username, {"reason": "account disabled"},
+                          commit=True)
                 flash("This account is disabled. Ask an administrator.", "error")
             else:
                 _throttle().succeeded(client)
                 session.clear()  # drop any pre-login session data (session fixation)
                 session["user_id"] = user.id
                 current_app.logger.info("User %r signed in from %s", user.username, client)
+                audit.log(audit.Action.LOGIN, user.username, user=user, commit=True)
                 return redirect(_safe_next(next_url))
     no_users = not db.session.scalar(select(func.count(User.id)))
     return render_template("login.html", next=next_url, no_users=no_users), status
@@ -189,6 +195,7 @@ def change_password():
             flash(error, "error")
         else:
             g.user.set_password(new)
+            audit.log(audit.Action.PASSWORD_CHANGE, g.user.username)
             db.session.commit()
             flash("Password changed.", "success")
             return redirect(url_for("main.dashboard"))
@@ -222,6 +229,8 @@ def api_tokens():
         else:
             record, new_token = ApiToken.generate(owner, name, created_by=g.user)
             db.session.add(record)
+            audit.log(audit.Action.TOKEN_CREATE, name,
+                      {"acts_as": owner.username, "role": owner.role, "token": record.hint + "…"})
             db.session.commit()
             current_app.logger.info("Admin %r created API token %r for user %r",
                                     g.user.username, name, owner.username)
@@ -244,6 +253,8 @@ def revoke_api_token(token_id):
         abort(404)
     if record.revoked_at is None:
         record.revoked_at = utcnow()
+        audit.log(audit.Action.TOKEN_REVOKE, record.name,
+                  {"acts_as": record.user.username, "token": record.hint + "…"})
         db.session.commit()
         current_app.logger.info("Admin %r revoked API token %r of user %r",
                                 g.user.username, record.name, record.user.username)

@@ -4,7 +4,7 @@ import secrets
 from datetime import datetime, timezone
 from decimal import Decimal
 
-from sqlalchemy import CheckConstraint, ForeignKey, Numeric, String, Text
+from sqlalchemy import JSON, CheckConstraint, ForeignKey, Numeric, String, Text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from werkzeug.security import check_password_hash, generate_password_hash
 
@@ -199,3 +199,27 @@ class StockMovement(db.Model):
         if self.unit_price is None:
             return None
         return abs(self.quantity_change) * Decimal(self.unit_price)
+
+
+class AuditEntry(db.Model):
+    """Who did what, and when: sign-ins, users, API tokens, products, suppliers, data resets.
+
+    Append-only: the app never edits or deletes entries. Stock changes are not repeated
+    here; the StockMovement ledger already records them with their user.
+    """
+
+    __tablename__ = "audit_log"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    created_at: Mapped[datetime] = mapped_column(default=utcnow, index=True)
+    # NULL = the command line or the app itself (e.g. starter data on first start)
+    user_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"), index=True)
+    action: Mapped[str] = mapped_column(String(40), index=True)  # see audit.Action
+    target: Mapped[str | None] = mapped_column(String(200))      # e.g. "LAP-001 Laptop"
+    details: Mapped[dict | None] = mapped_column(JSON)            # e.g. {"changes": {...}}
+    ip: Mapped[str | None] = mapped_column(String(45))
+
+    user: Mapped[User | None] = relationship()
+
+    def __repr__(self) -> str:
+        return f"<AuditEntry {self.action} {self.target!r}>"
