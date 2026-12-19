@@ -1,0 +1,25 @@
+# Render Blueprint for the public demo (free plan).
+# In Render: New > Blueprint > pick this repository. Render reads this file.
+#
+# No DATABASE_URL is set, so the demo uses SQLite. The free plan's disk is wiped on every
+# restart and deploy, and DEMO_MODE fills it with fresh demo data each time: the demo
+# resets itself. For a real shop, use a paid plan with PostgreSQL instead.
+services:
+  - type: web
+    name: stockflow-demo
+    runtime: python
+    plan: free
+    buildCommand: pip install -r requirements.txt
+    startCommand: waitress-serve --listen=0.0.0.0:$PORT --threads=8 wsgi:app
+    healthCheckPath: /login
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.13.1
+      - key: SECRET_KEY
+        generateValue: true  # Render creates a random key once
+      - key: DEMO_MODE
+        value: "1"
+      - key: TRUST_PROXY
+        value: "1"  # Render's proxy sets X-Forwarded-For / -Proto
+      - key: SESSION_COOKIE_SECURE
+        value: "1"  # Render serves the site over HTTPS

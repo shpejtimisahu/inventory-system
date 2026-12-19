@@ -62,6 +62,7 @@ def create_app(config: dict | None = None) -> Flask:
         LOGIN_WINDOW_SECONDS=15 * 60,  # ... within this window, then blocked for the rest of it
         TRUST_PROXY=os.environ.get("TRUST_PROXY") == "1",  # behind nginx / a load balancer
         AUTO_MIGRATE=os.environ.get("AUTO_MIGRATE", "1") != "0",  # apply migrations on start-up
+        DEMO_MODE=os.environ.get("DEMO_MODE") == "1",  # public demo: see app/demo.py
     )
     if config:
         app.config.update(config)
@@ -97,6 +98,8 @@ def create_app(config: dict | None = None) -> Flask:
         else:
             db.create_all()  # tests: fast schema straight from the models
 
+    from .demo import init_demo
+    init_demo(app)  # needs the tables, so after the migrations
     return app
 
 

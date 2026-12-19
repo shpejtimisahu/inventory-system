@@ -141,3 +141,7 @@ input:disabled { background: #f3f4f6; color: var(--muted); }
 /* Audit log */
 .audit-details { font-size: 13px; }
 .audit-details div { white-space: nowrap; }
+
+/* Public demo (DEMO_MODE=1) */
+.demo-banner { background: var(--warn-bg); border-bottom: 1px solid var(--border); color: var(--warn); text-align: center; padding: 6px 12px; font-size: 13px; }
+.demo-login { background: var(--warn-bg); color: var(--warn); border-radius: 8px; padding: 10px 12px; margin-top: 14px; }

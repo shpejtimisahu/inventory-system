@@ -53,6 +53,8 @@ programs can connect through a documented **REST API**.
 - Every user can change their own password (click your name in the top bar)
 - Hashed passwords, **login rate limiting** (5 failed attempts → 15-minute block per IP),
   CSRF protection on all forms, protection against CSV/Excel formula injection in exports
+- **Security headers**: a strict Content Security Policy (no inline JavaScript, no framing),
+  `nosniff`, Referrer and Permissions policies, HSTS over HTTPS, and pages are not cached
 - Friendly error pages (403, 404, 500), responsive layout for mobile
 
 **REST API**
@@ -68,7 +70,7 @@ programs can connect through a documented **REST API**.
 | Backend    | Python 3.10+, Flask 3 (application factory, blueprints) |
 | Database   | SQLAlchemy 2 ORM, SQLite (development) or PostgreSQL (production, psycopg 3), **Alembic migrations** (Flask-Migrate) |
 | API        | REST + OpenAPI 3 / Swagger UI (flask-smorest, marshmallow), bearer-token auth |
-| Frontend   | Jinja2 templates, plain CSS, server-rendered SVG chart (no JavaScript needed) |
+| Frontend   | Jinja2 templates, plain CSS, server-rendered SVG chart; one small script for page helpers (no framework) |
 | Server     | waitress (production), Docker / Docker Compose |
 | Quality    | pytest (164 tests, coverage report), ruff linter, GitHub Actions CI on Linux, Windows and PostgreSQL |
 
@@ -225,6 +227,19 @@ waitress-serve --listen=0.0.0.0:8000 wsgi:app
 
 `wsgi.py` is the production entry point: no demo data, no debugger.
 
+### Public demo on Render (free)
+
+`render.yaml` describes the demo. In Render: **New → Blueprint**, pick this repository, and
+click **Apply**. Render installs the app and starts it with `DEMO_MODE=1`:
+
+- the sign-in page shows the demo admin account (`demo` / `demo1234`),
+- the database is filled with 60 days of demo data,
+- passwords and user accounts cannot be changed, so no visitor can lock others out,
+- the free plan's disk is wiped on every restart, so the demo resets itself.
+
+The free plan sleeps after 15 minutes without visitors; the first visit after that takes
+about a minute. Never use `DEMO_MODE` for a real shop.
+
 **Production checklist**
 - Set a strong `SECRET_KEY` and strong user passwords
 - Serve over HTTPS (e.g. behind nginx or Caddy) and set `SESSION_COOKIE_SECURE=1`
@@ -247,6 +262,7 @@ take precedence over `.env`.
 | `SESSION_COOKIE_SECURE` | `0` | `1` when served over HTTPS |
 | `TRUST_PROXY`  | `0` | `1` when running behind one reverse proxy (nginx, Caddy, a load balancer) |
 | `AUTO_MIGRATE` | `1` | `0` to apply database migrations manually |
+| `DEMO_MODE`    | `0` | `1` for a public demo: demo account and data, users and passwords read-only |
 
 ## Project structure
 
@@ -262,15 +278,17 @@ app/
   reports.py       profit, best sellers, categories, slow-moving stock
   routes.py        HTTP routes (dashboard, products, movements, suppliers, reports, CSV export)
   importer.py      CSV / Excel import
-  cli.py           command-line tools
+  cli.py           command-line tools, demo data
+  demo.py          public demo mode (DEMO_MODE=1)
   templates/       Jinja2 templates
-  static/style.css
+  static/          style.css, app.js (small page helpers)
 migrations/        Alembic database migrations
 data/              starter suppliers.csv and products.csv
 tests/             pytest suite
 run.py             development entry point
 wsgi.py            production entry point (waitress)
 Dockerfile, docker-compose.yml
+render.yaml        public demo on Render
 ```
 
 ## Possible extensions

@@ -42,6 +42,64 @@ def _reset_inventory_tables():
               {"via": "command line"}, commit=True)
 
 
+def seed_demo_data() -> tuple[int, int, int]:
+    """Fill an empty database with realistic demo data (60 days of movements).
+
+    Returns the number of products, suppliers and movements. Used by `flask seed` and
+    by the public demo (DEMO_MODE=1).
+    """
+    random.seed(42)
+    suppliers = [create_supplier({"name": n, "email": e, "phone": p})
+                 for n, e, p in SAMPLE_SUPPLIERS]
+    products = []
+    for sku, name, cat, cost, sale, reorder in SAMPLE_PRODUCTS:
+        products.append(create_product({
+            "sku": sku, "name": name, "category": cat, "unit": "pcs",
+            "cost_price": cost, "sale_price": sale, "reorder_level": reorder,
+        }))
+
+    base_cost = {p.id: p.cost_price for p in products}  # purchase prices vary around it
+    supplier_for = {"Electronics": 0, "Accessories": 0, "Cables": 0,
+                    "Office": 1, "Furniture": 2}
+    now = utcnow()
+    start = (now - timedelta(days=60)).replace(hour=0, minute=0, second=0, microsecond=0)
+    latest = now - timedelta(hours=2)  # never create movements in the future
+
+    for day in range(61):
+        for p in products:
+            ts = min(latest, start + timedelta(days=day, hours=random.randint(7, 16),
+                                               minutes=random.randint(0, 59)))
+            # Restock when low, or on the first day
+            if day == 0 or (p.quantity <= p.reorder_level and random.random() < 0.6):
+                qty = p.reorder_level * random.randint(2, 4) + random.randint(1, 5)
+                price = (base_cost[p.id] * random.randint(92, 108) / 100).quantize(CENT)
+                m = record_movement(p.id, MovementType.IN, qty, unit_price=price,
+                                    supplier_id=suppliers[supplier_for[p.category]].id,
+                                    reference=f"PO-{1000 + day}{p.id}")
+                m.created_at = ts
+            elif random.random() < 0.45 and p.quantity > 0:
+                qty = random.randint(1, max(1, min(p.quantity, p.reorder_level // 2 + 2)))
+                m = record_movement(p.id, MovementType.OUT, qty,
+                                    reference=f"INV-{2000 + day}{p.id}")
+                m.created_at = min(latest, ts + timedelta(hours=1))
+        db.session.commit()
+
+    # A couple of stock-count adjustments
+    for p in random.sample(products, 2):
+        with contextlib.suppress(InventoryError):  # e.g. already at 0: nothing to adjust
+            record_movement(p.id, MovementType.ADJUST, max(0, p.quantity - 1),
+                            note="Monthly stock count - 1 unit damaged")
+
+    # Make a few products deliberately low so the dashboard alert is visible
+    for p in products[-3:]:
+        if p.quantity > p.reorder_level:
+            record_movement(p.id, MovementType.OUT, p.quantity - p.reorder_level + 1,
+                            reference="INV-BULK", note="Bulk order")
+
+    return (len(products), len(suppliers),
+            db.session.scalar(select(func.count(StockMovement.id))))
+
+
 def register_cli(app):
     @app.cli.command("seed")
     @click.option("--reset", is_flag=True, help="Drop all data first.")
@@ -53,58 +111,10 @@ def register_cli(app):
             click.echo("Database already has data. Use --reset to start over.")
             return
 
-        random.seed(42)
-        suppliers = [create_supplier({"name": n, "email": e, "phone": p})
-                     for n, e, p in SAMPLE_SUPPLIERS]
-        products = []
-        for sku, name, cat, cost, sale, reorder in SAMPLE_PRODUCTS:
-            products.append(create_product({
-                "sku": sku, "name": name, "category": cat, "unit": "pcs",
-                "cost_price": cost, "sale_price": sale, "reorder_level": reorder,
-            }))
-
-        base_cost = {p.id: p.cost_price for p in products}  # purchase prices vary around it
-        supplier_for = {"Electronics": 0, "Accessories": 0, "Cables": 0,
-                        "Office": 1, "Furniture": 2}
-        now = utcnow()
-        start = (now - timedelta(days=60)).replace(hour=0, minute=0, second=0, microsecond=0)
-        latest = now - timedelta(hours=2)  # never create movements in the future
-
-        for day in range(61):
-            for p in products:
-                ts = min(latest, start + timedelta(days=day, hours=random.randint(7, 16),
-                                                   minutes=random.randint(0, 59)))
-                # Restock when low, or on the first day
-                if day == 0 or (p.quantity <= p.reorder_level and random.random() < 0.6):
-                    qty = p.reorder_level * random.randint(2, 4) + random.randint(1, 5)
-                    price = (base_cost[p.id] * random.randint(92, 108) / 100).quantize(CENT)
-                    m = record_movement(p.id, MovementType.IN, qty, unit_price=price,
-                                        supplier_id=suppliers[supplier_for[p.category]].id,
-                                        reference=f"PO-{1000 + day}{p.id}")
-                    m.created_at = ts
-                elif random.random() < 0.45 and p.quantity > 0:
-                    qty = random.randint(1, max(1, min(p.quantity, p.reorder_level // 2 + 2)))
-                    m = record_movement(p.id, MovementType.OUT, qty,
-                                        reference=f"INV-{2000 + day}{p.id}")
-                    m.created_at = min(latest, ts + timedelta(hours=1))
-            db.session.commit()
-
-        # A couple of stock-count adjustments
-        for p in random.sample(products, 2):
-            with contextlib.suppress(InventoryError):  # e.g. already at 0: nothing to adjust
-                record_movement(p.id, MovementType.ADJUST, max(0, p.quantity - 1),
-                                note="Monthly stock count - 1 unit damaged")
-
-        # Make a few products deliberately low so the dashboard alert is visible
-        for p in products[-3:]:
-            if p.quantity > p.reorder_level:
-                record_movement(p.id, MovementType.OUT, p.quantity - p.reorder_level + 1,
-                                reference="INV-BULK", note="Bulk order")
-
-        audit.log(audit.Action.DATA_SEED, f"{len(products)} products, {len(suppliers)} suppliers",
+        products, suppliers, movements = seed_demo_data()
+        audit.log(audit.Action.DATA_SEED, f"{products} products, {suppliers} suppliers",
                   {"via": "command line"}, commit=True)
-        click.echo(f"Seeded {len(products)} products, {len(suppliers)} suppliers, "
-                   f"{db.session.scalar(select(func.count(StockMovement.id)))} movements.")
+        click.echo(f"Seeded {products} products, {suppliers} suppliers, {movements} movements.")
 
     @app.cli.command("import-products")
     @click.argument("path", type=click.Path(exists=True, dir_okay=False))
