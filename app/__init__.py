@@ -88,6 +88,7 @@ def create_app(config: dict | None = None) -> Flask:
     init_api(app)
     _setup_errors(app)  # after init_api: our handler also formats the API's JSON errors
     _setup_filters(app)
+    _setup_security_headers(app)
 
     migrate.init_app(app, db, directory=MIGRATIONS_DIR, render_as_batch=True)
     with app.app_context():
@@ -200,6 +201,39 @@ def _setup_errors(app: Flask) -> None:
         g.setdefault("user", None)  # CSRF errors happen before the login check sets it
         custom = e.description if e.description != type(e).description else None
         return render(e.code, custom)
+
+
+# Content Security Policy: the browser only runs scripts and styles from our own server,
+# so injected HTML cannot run JavaScript, and no other site can show the app in a frame.
+CSP = ("default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; "
+       "object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'")
+# Swagger UI (/api/docs) loads its files from a CDN and uses one inline script.
+SWAGGER_CDN = "https://cdn.jsdelivr.net"
+CSP_SWAGGER = (f"default-src 'self'; script-src 'self' 'unsafe-inline' {SWAGGER_CDN}; "
+               f"style-src 'self' 'unsafe-inline' {SWAGGER_CDN}; img-src 'self' data: {SWAGGER_CDN}; "
+               "object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'")
+
+
+def _setup_security_headers(app: Flask) -> None:
+    """Add browser security headers to every response (a route may set its own)."""
+
+    @app.after_request
+    def security_headers(response):
+        h = response.headers
+        docs = request.path == "/api/docs" or request.path.startswith("/api/docs/")
+        h.setdefault("Content-Security-Policy", CSP_SWAGGER if docs else CSP)
+        h.setdefault("X-Content-Type-Options", "nosniff")
+        h.setdefault("X-Frame-Options", "DENY")  # older browsers; CSP frame-ancestors for new ones
+        h.setdefault("Referrer-Policy", "same-origin")
+        h.setdefault("Permissions-Policy", "camera=(), microphone=(), geolocation=(), payment=()")
+        h.setdefault("Cross-Origin-Opener-Policy", "same-origin")
+        if request.is_secure:  # over HTTPS only: browsers then refuse plain HTTP for a year
+            h.setdefault("Strict-Transport-Security", "max-age=31536000")
+        if request.endpoint != "static":
+            # Pages show stock and prices: don't keep them in the browser cache, so after
+            # signing out the Back button cannot show them again.
+            h.setdefault("Cache-Control", "no-store")
+        return response
 
 
 def _setup_filters(app: Flask) -> None:

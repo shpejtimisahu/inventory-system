@@ -13,7 +13,7 @@
 <section class="card token-new">
   <h2>New token for {{ new_owner.username }} ({{ new_owner.role_label }})</h2>
   <p>Copy it now. <strong>It will not be shown again.</strong> Treat it like a password.</p>
-  <input class="token-value" value="{{ new_token }}" readonly onclick="this.select()" aria-label="New API token">
+  <input class="token-value" value="{{ new_token }}" readonly data-select-on-click aria-label="New API token">
   <p class="muted">Use it in the <code>Authorization</code> header:
     <code>Authorization: Bearer {{ new_token[:10] }}…</code></p>
 </section>

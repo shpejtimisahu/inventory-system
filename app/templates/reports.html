@@ -52,7 +52,7 @@
       {% for s in top %}
         <tr>
           <td><a href="{{ url_for('main.product_detail', product_id=s.product.id) }}">{{ s.product.name }}</a>
-            <div class="share"><span style="width: {{ ([s.profit, 0]|max / best * 100)|round(1) }}%"></span></div></td>
+            <div class="share"><span data-width="{{ ([s.profit, 0]|max / best * 100)|round(1) }}"></span></div></td>
           <td class="num">{{ s.units }}</td>
           <td class="num">{{ s.revenue|money }}</td>
           <td class="num">{{ signed(s.profit) }}</td>
